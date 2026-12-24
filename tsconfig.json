@@ -1,0 +1,20 @@
+{
+    "exclude": ["node_modules", "build", "dist"],
+    "compilerOptions": {
+        "target": "ESNext",
+        "module": "ESNext",
+        "moduleResolution": "Bundler",
+        "strict": true,
+        "skipLibCheck": true,
+        "lib": ["ESNext"],
+        "outDir": "./build",
+        "types": ["node"],
+        "paths": {
+            "@db/*": ["./src/db/*"],
+            "@modules/*": ["./src/modules/*"],
+            "@middlewares/*": ["./src/middlewares/*"],
+            "@emails/*": ["./src/emails/*"],
+            "@utils/*": ["./src/utils/*"]
+        }
+    }
+}

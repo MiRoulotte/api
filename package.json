@@ -1,0 +1,43 @@
+{
+    "name": "mi_roulotte_api",
+    "version": "1.0.0",
+    "description": "Backend API for a blog where I share our family adventures and travel experiences on the road with our caravan.",
+    "homepage": "https://api.miroulotte.es",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/MiRoulotte/api"
+    },
+    "license": "CC-A-NC-SA-4.0",
+    "author": "Alejandro Diez Bermejo",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "wrangler dev --port 3010 --env dev",
+        "deploy": "wrangler deploy --minify",
+        "typecheck": "tsc --noEmit",
+        "format": "prettier --write .",
+        "format:check": "prettier --check .",
+        "cf-typegen": "wrangler types --env-interface=Bindings",
+        "db:generate": "drizzle-kit generate --name=init",
+        "db:migrate:local": "wrangler d1 migrations apply mi-roulotte-db --local",
+        "db:migrate:remote": "wrangler d1 migrations apply mi-roulotte-db --remote",
+        "db:studio:local": "LOCAL_DB_PATH=$(find .wrangler/state/v3/d1/miniflare-D1DatabaseObject -type f -name '*.sqlite' -print -quit) drizzle-kit studio",
+        "db:studio:remote": "drizzle-kit studio"
+    },
+    "dependencies": {
+        "@hono/zod-openapi": "^1.7.0",
+        "drizzle-orm": "^0.45.4",
+        "hono": "^5.0.5",
+        "jose": "^6.3.1",
+        "resend": "^6.51.2",
+        "zod": "^4.6.7"
+    },
+    "devDependencies": {
+        "@types/node": "^26.6.12",
+        "drizzle-kit": "^0.31.11",
+        "prettier": "^3.10.3",
+        "prettier-plugin-organize-imports": "^4.3.0",
+        "typescript": "^7.1.2",
+        "wrangler": "^4.177.0"
+    }
+}
