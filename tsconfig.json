@@ -8,7 +8,7 @@
         "skipLibCheck": true,
         "lib": ["ESNext"],
         "outDir": "./build",
-        "types": ["node"],
+        "types": ["./worker-configuration.d.ts", "node"],
         "paths": {
             "@db/*": ["./src/db/*"],
             "@modules/*": ["./src/modules/*"],

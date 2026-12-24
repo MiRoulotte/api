@@ -1,0 +1,70 @@
+{
+    "$schema": "node_modules/wrangler/config-schema.json",
+    "name": "mi-roulotte-api",
+    "compatibility_date": "2026-12-01",
+    "compatibility_flags": ["nodejs_compat"],
+    "main": "./src/index.ts",
+    "observability": {
+        "enabled": true
+    },
+    "d1_databases": [
+        {
+            "binding": "DB",
+            "database_name": "mi-roulotte-db",
+            "database_id": "00000000-0000-0000-0000-000000000000",
+            "migrations_dir": "./src/db/migrations"
+        }
+    ],
+    "r2_buckets": [
+        {
+            "binding": "BUCKET",
+            "bucket_name": "mi-roulotte-assets"
+        }
+    ],
+    "images": {
+        "binding": "IMAGES"
+    },
+    "vars": {
+        "ENVIRONMENT": "production",
+        "API_HOST": "https://api.miroulotte.es",
+        "CDN_HOST": "https://cdn.miroulotte.es",
+        "HOST": "https://miroulotte.es",
+        "STUDIO_HOST": "https://studio.miroulotte.es",
+        "EMAIL_FROM": "Mi Roulotte <no-reply@miroulotte.es>"
+    },
+    "routes": [
+        {
+            "pattern": "api.miroulotte.es",
+            "custom_domain": true
+        }
+    ],
+    "env": {
+        "dev": {
+            "d1_databases": [
+                {
+                    "binding": "DB",
+                    "database_name": "mi-roulotte-db",
+                    "database_id": "00000000-0000-0000-0000-000000000000",
+                    "migrations_dir": "./src/db/migrations"
+                }
+            ],
+            "r2_buckets": [
+                {
+                    "binding": "BUCKET",
+                    "bucket_name": "mi-roulotte-assets"
+                }
+            ],
+            "images": {
+                "binding": "IMAGES"
+            },
+            "vars": {
+                "ENVIRONMENT": "development",
+                "API_HOST": "http://localhost:3010",
+                "CDN_HOST": "http://localhost:3000",
+                "HOST": "http://localhost:3000",
+                "STUDIO_HOST": "http://localhost:3020",
+                "EMAIL_FROM": "Mi Roulotte <no-reply@miroulotte.es>"
+            }
+        }
+    }
+}
