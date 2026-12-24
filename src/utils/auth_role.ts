@@ -8,5 +8,6 @@ export const RoleHierarchy: Record<Role, number> = {
 
 export const hasRole = (userRole: Role | undefined, requiredRole: Role): boolean => {
     if (!userRole) return false;
+
     return RoleHierarchy[userRole] >= RoleHierarchy[requiredRole];
 };
