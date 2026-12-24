@@ -8,7 +8,6 @@ interface Props {
 export const verifyTwoFactorAuthTemplate = ({ username, code }: Props): string => {
     const safeUsername = escapeHtml(username);
     const digits = escapeHtml(code).split("");
-
     const cells = digits
         .map(
             (digit) => `<td
