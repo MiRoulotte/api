@@ -25,6 +25,14 @@ app.get("/health", (ctx) => ctx.json({ status: "ok" }, 200));
 
 app.route("/auth", authRoutes);
 
+app.use("/openapi.json", async (ctx, next) => {
+    if (ctx.env.ENVIRONMENT === "production") {
+        return ctx.json({ error: "Not found" }, 404);
+    }
+
+    await next();
+});
+
 app.doc31("/openapi.json", {
     openapi: "3.1.0",
     info: {
