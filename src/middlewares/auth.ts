@@ -20,6 +20,7 @@ const extractAccessToken = (
 ): string | null => {
     if (header?.startsWith("Bearer ")) {
         const token = header.slice(7).trim();
+
         return token || null;
     }
     return cookie || null;

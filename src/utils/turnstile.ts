@@ -23,6 +23,7 @@ export const verifyTurnstile = async (
         secret,
         response: token
     });
+
     if (remoteIp) {
         body.set("remoteip", remoteIp);
     }
@@ -39,6 +40,7 @@ export const verifyTurnstile = async (
         }
 
         const data = (await response.json()) as TurnstileResponse;
+
         return {
             success: data.success,
             errorCodes: data["error-codes"]
