@@ -1,5 +1,6 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import authRoutes from "@modules/auth/routes";
+import commentsRoutes from "@modules/comments/routes";
 import mediaRoutes from "@modules/media/routes";
 import stagesRoutes from "@modules/stages/routes";
 import tripsRoutes from "@modules/trips/routes";
@@ -27,6 +28,7 @@ app.use("*", (ctx, next) =>
 app.get("/health", (ctx) => ctx.json({ status: "ok" }, 200));
 
 app.route("/auth", authRoutes);
+app.route("/comments", commentsRoutes);
 app.route("/media", mediaRoutes);
 app.route("/trips", tripsRoutes);
 app.route("/trips/:tripId/stages", stagesRoutes);

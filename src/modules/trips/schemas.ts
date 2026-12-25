@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import { CommentSchema } from "@modules/comments/schemas";
 import { SlugSchema } from "@utils/slug";
 import { ContentStatusSchema, MediaSummarySchema } from "./media_ref";
 
@@ -42,6 +43,7 @@ export const TripSchema = TripPreviewSchema.extend({
     allowComments: z.boolean(),
     authorId: z.uuid().nullable(),
     stages: z.array(StagePreviewSchema),
+    comments: z.array(CommentSchema),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime().nullable()
 }).openapi("Trip");

@@ -1,4 +1,6 @@
 import { StagesTable, TripsTable } from "@db/schemas";
+import type { SerializedComment } from "@modules/comments/schemas";
+import { listCommentsForTarget } from "@modules/comments/tree";
 import { isUniqueConstraintError, isUuid, slugify } from "@utils/slug";
 import { and, asc, count, desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
@@ -47,6 +49,7 @@ export interface SerializedTrip extends SerializedTripPreview {
     allowComments: boolean;
     authorId: string | null;
     stages: SerializedStagePreview[];
+    comments: SerializedComment[];
     createdAt: string;
     updatedAt: string | null;
 }
@@ -141,11 +144,24 @@ export const getTrip = async (
         ? eq(StagesTable.tripId, trip.id)
         : and(eq(StagesTable.tripId, trip.id), eq(StagesTable.status, "published"));
 
-    const stages = await db
-        .select()
-        .from(StagesTable)
-        .where(stageWhere)
-        .orderBy(asc(StagesTable.orderIndex), asc(StagesTable.stageDate));
+    const [stages, comments] = await Promise.all([
+        db
+            .select()
+            .from(StagesTable)
+            .where(stageWhere)
+            .orderBy(asc(StagesTable.orderIndex), asc(StagesTable.stageDate)),
+        listCommentsForTarget(
+            db,
+            env,
+            {
+                tripId: trip.id,
+                stageId: null,
+                tripSlug: trip.slug,
+                stageSlug: null
+            },
+            isEditor
+        )
+    ]);
 
     const mediaMap = await loadMediaMap(db, env, [
         trip.coverMediaId,
@@ -174,6 +190,7 @@ export const getTrip = async (
             publishedAt: stage.publishedAt ? stage.publishedAt.toISOString() : null,
             url: `${env.HOST}/${trip.slug}/${stage.slug}`
         })),
+        comments,
         createdAt: trip.createdAt.toISOString(),
         updatedAt: trip.updatedAt ? trip.updatedAt.toISOString() : null
     };
