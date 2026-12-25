@@ -1,5 +1,6 @@
 import { z } from "@hono/zod-openapi";
 import { CommentSchema } from "@modules/comments/schemas";
+import { ContentBlocksSchema } from "@utils/sanitize";
 import { SlugSchema } from "@utils/slug";
 import { ContentStatusSchema, MediaSummarySchema } from "./media_ref";
 
@@ -80,7 +81,7 @@ export const CreateTripSchema = z
         description: z.string().max(1000).nullish(),
         coverMediaId: z.uuid().nullish(),
         videoMediaId: z.uuid().nullish(),
-        content: z.array(z.unknown()).default([]),
+        content: ContentBlocksSchema.default([]),
         contentVersion: z.number().int().min(1).default(2),
         keywords: z.array(z.string().trim().min(1)).nullish(),
         status: ContentStatusSchema.default("draft"),
@@ -97,7 +98,7 @@ export const UpdateTripSchema = z
         description: z.string().max(1000).nullish(),
         coverMediaId: z.uuid().nullish(),
         videoMediaId: z.uuid().nullish(),
-        content: z.array(z.unknown()).optional(),
+        content: ContentBlocksSchema.optional(),
         contentVersion: z.number().int().min(1).optional(),
         keywords: z.array(z.string().trim().min(1)).nullish(),
         status: ContentStatusSchema.optional(),

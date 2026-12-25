@@ -161,9 +161,16 @@ const updateTripRoute = createRoute({
 });
 
 tripsRoutes.openapi(updateTripRoute, async (ctx) => {
+    const userId = ctx.var.userId;
+    const role = ctx.var.role;
+
+    if (!userId || !role) {
+        throw new HTTPException(401, { message: "Authentication required" });
+    }
+
     const { id } = ctx.req.valid("param");
     const body = ctx.req.valid("json");
-    const updated = await updateTrip(ctx.env, id, body);
+    const updated = await updateTrip(ctx.env, id, { userId, role }, body);
 
     return ctx.json(updated, 200);
 });
@@ -194,9 +201,16 @@ const deleteTripRoute = createRoute({
 });
 
 tripsRoutes.openapi(deleteTripRoute, async (ctx) => {
+    const userId = ctx.var.userId;
+    const role = ctx.var.role;
+
+    if (!userId || !role) {
+        throw new HTTPException(401, { message: "Authentication required" });
+    }
+
     const { id } = ctx.req.valid("param");
 
-    await deleteTrip(ctx.env, id);
+    await deleteTrip(ctx.env, id, { userId, role });
     return ctx.body(null, 204);
 });
 

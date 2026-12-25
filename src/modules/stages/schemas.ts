@@ -2,6 +2,7 @@ import { z } from "@hono/zod-openapi";
 import { CommentSchema } from "@modules/comments/schemas";
 import { ContentStatusSchema } from "@modules/trips/media_ref";
 import { StagePreviewSchema } from "@modules/trips/schemas";
+import { ContentBlocksSchema } from "@utils/sanitize";
 import { SlugSchema } from "@utils/slug";
 
 export const StageSchema = StagePreviewSchema.extend({
@@ -50,7 +51,7 @@ export const CreateStageSchema = z
         title: z.string().trim().min(1).max(200),
         description: z.string().max(1000).nullish(),
         coverMediaId: z.uuid().nullish(),
-        content: z.array(z.unknown()).default([]),
+        content: ContentBlocksSchema.default([]),
         contentVersion: z.number().int().min(1).default(2),
         keywords: z.array(z.string().trim().min(1)).nullish(),
         status: ContentStatusSchema.default("draft"),
@@ -67,7 +68,7 @@ export const UpdateStageSchema = z
         title: z.string().trim().min(1).max(200).optional(),
         description: z.string().max(1000).nullish(),
         coverMediaId: z.uuid().nullish(),
-        content: z.array(z.unknown()).optional(),
+        content: ContentBlocksSchema.optional(),
         contentVersion: z.number().int().min(1).optional(),
         keywords: z.array(z.string().trim().min(1)).nullish(),
         status: ContentStatusSchema.optional(),

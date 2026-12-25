@@ -2,6 +2,7 @@ import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { authEditor, authGuest } from "@middlewares/auth";
 import { ErrorResponseSchema } from "@modules/auth/schemas";
 import { hasRole } from "@utils/auth_role";
+import { rateLimitByIp } from "@utils/rate_limit";
 import { validationHook } from "@utils/validation_hook";
 import type { Context } from "hono";
 import type { AppEnv } from "../../env";
@@ -51,6 +52,10 @@ const listCommentsRoute = createRoute({
         404: {
             description: "Target trip or stage not found",
             content: { "application/json": { schema: ErrorResponseSchema } }
+        },
+        429: {
+            description: "Too many requests",
+            content: { "application/json": { schema: ErrorResponseSchema } }
         }
     }
 });
@@ -67,7 +72,7 @@ const createCommentRoute = createRoute({
     method: "post",
     path: "/",
     tags: ["Comments"],
-    middleware: [authGuest] as const,
+    middleware: [rateLimitByIp("COMMENT_RATE_LIMITER", "comments:create"), authGuest] as const,
     request: {
         body: {
             required: true,
@@ -85,6 +90,10 @@ const createCommentRoute = createRoute({
         },
         404: {
             description: "Target trip or stage not found",
+            content: { "application/json": { schema: ErrorResponseSchema } }
+        },
+        429: {
+            description: "Too many requests",
             content: { "application/json": { schema: ErrorResponseSchema } }
         }
     }
@@ -109,12 +118,8 @@ const unsubscribeRoute = createRoute({
     },
     responses: {
         204: { description: "Unsubscribed from reply notifications" },
-        401: {
-            description: "Invalid or expired token",
-            content: { "application/json": { schema: ErrorResponseSchema } }
-        },
         404: {
-            description: "Subscription not found",
+            description: "Subscription not found or already unsubscribed",
             content: { "application/json": { schema: ErrorResponseSchema } }
         }
     }
@@ -159,7 +164,7 @@ const replyCommentRoute = createRoute({
     method: "post",
     path: "/{id}",
     tags: ["Comments"],
-    middleware: [authGuest] as const,
+    middleware: [rateLimitByIp("COMMENT_RATE_LIMITER", "comments:reply"), authGuest] as const,
     request: {
         params: CommentIdParamSchema,
         body: {
@@ -178,6 +183,10 @@ const replyCommentRoute = createRoute({
         },
         404: {
             description: "Parent comment or target post not found",
+            content: { "application/json": { schema: ErrorResponseSchema } }
+        },
+        429: {
+            description: "Too many requests",
             content: { "application/json": { schema: ErrorResponseSchema } }
         }
     }

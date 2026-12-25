@@ -40,6 +40,9 @@ const timingSafeEqual = (a: Uint8Array, b: Uint8Array): boolean => {
     return diff === 0;
 };
 
+export const timingSafeEqualHex = (a: string, b: string): boolean =>
+    timingSafeEqual(encoder.encode(a), encoder.encode(b));
+
 const derivePbkdf2Bits = async (
     password: string,
     salt: Uint8Array<ArrayBuffer>,
@@ -103,11 +106,38 @@ export const sha256Hex = async (value: string): Promise<string> => {
     return bytesToHex(new Uint8Array(digest));
 };
 
-export const generateOtpCode = (length: number = 6): string => {
-    const bytes = new Uint8Array(length);
+export const hmacSha256Hex = async (secret: string, value: string): Promise<string> => {
+    const key = await crypto.subtle.importKey(
+        "raw",
+        encoder.encode(secret),
+        { name: "HMAC", hash: "SHA-256" },
+        false,
+        ["sign"]
+    );
+    const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(value));
 
-    crypto.getRandomValues(bytes);
-    return Array.from(bytes, (byte) => (byte % 10).toString()).join("");
+    return bytesToHex(new Uint8Array(signature));
+};
+
+export const generateOtpCode = (length: number = 6): string => {
+    const MAX_UNBIASED_BYTE = 250; // largest multiple of 10 <= 256 (avoids modulo bias)
+    const digits: string[] = [];
+
+    while (digits.length < length) {
+        const bytes = new Uint8Array(Math.max(length - digits.length, 8));
+
+        crypto.getRandomValues(bytes);
+
+        for (const byte of bytes) {
+            if (byte < MAX_UNBIASED_BYTE) {
+                digits.push((byte % 10).toString());
+
+                if (digits.length === length) break;
+            }
+        }
+    }
+
+    return digits.join("");
 };
 
 export const generateOpaqueToken = (byteLength: number = 32): string => {
@@ -117,30 +147,51 @@ export const generateOpaqueToken = (byteLength: number = 32): string => {
     return bytesToHex(bytes);
 };
 
+export const JWT_AUDIENCE = "mi-roulotte-api";
+
+export interface JwtClaimsOptions {
+    issuer: string;
+    audience: string;
+}
+
+export const getJwtClaims = (env: { API_HOST: string }): JwtClaimsOptions => ({
+    issuer: env.API_HOST,
+    audience: JWT_AUDIENCE
+});
+
 export const generateToken = async (
     payload: JWTPayload,
     secret: string,
-    expiresInSeconds: number
+    expiresInSeconds: number,
+    claims?: JwtClaimsOptions
 ): Promise<string> => {
     const now = Math.floor(Date.now() / 1000);
     const key = encoder.encode(secret);
-
-    return await new SignJWT(payload)
+    const jwt = new SignJWT(payload)
         .setProtectedHeader({ alg: "HS256" })
         .setIssuedAt(now)
-        .setExpirationTime(now + expiresInSeconds)
-        .sign(key);
+        .setExpirationTime(now + expiresInSeconds);
+
+    if (claims) {
+        jwt.setIssuer(claims.issuer).setAudience(claims.audience);
+    }
+
+    return await jwt.sign(key);
 };
 
 export const validateToken = async <T extends JWTPayload = JWTPayload>(
     token: string,
-    secret: string
+    secret: string,
+    claims?: JwtClaimsOptions
 ): Promise<T | null> => {
     if (!token) return null;
 
     try {
         const key = encoder.encode(secret);
-        const { payload } = await jwtVerify(token, key, { algorithms: ["HS256"] });
+        const { payload } = await jwtVerify(token, key, {
+            algorithms: ["HS256"],
+            ...(claims ? { issuer: claims.issuer, audience: claims.audience } : {})
+        });
 
         return payload as T;
     } catch {

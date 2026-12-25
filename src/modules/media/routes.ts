@@ -178,9 +178,16 @@ const updateMediaRoute = createRoute({
 });
 
 mediaRoutes.openapi(updateMediaRoute, async (ctx) => {
+    const userId = ctx.var.userId;
+    const role = ctx.var.role;
+
+    if (!userId || !role) {
+        throw new HTTPException(401, { message: "Authentication required" });
+    }
+
     const { id } = ctx.req.valid("param");
     const body = ctx.req.valid("json");
-    const updated = await updateMedia(ctx.env, id, body);
+    const updated = await updateMedia(ctx.env, id, { userId, role }, body);
 
     return ctx.json(updated, 200);
 });
@@ -216,10 +223,17 @@ const deleteMediaRoute = createRoute({
 });
 
 mediaRoutes.openapi(deleteMediaRoute, async (ctx) => {
+    const userId = ctx.var.userId;
+    const role = ctx.var.role;
+
+    if (!userId || !role) {
+        throw new HTTPException(401, { message: "Authentication required" });
+    }
+
     const { id } = ctx.req.valid("param");
     const { force } = ctx.req.valid("query");
 
-    await deleteMedia(ctx.env, id, force);
+    await deleteMedia(ctx.env, id, { userId, role }, force);
     return ctx.body(null, 204);
 });
 

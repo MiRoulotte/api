@@ -1,6 +1,7 @@
 import { StagesTable, TripsTable } from "@db/schemas";
 import type { SerializedComment } from "@modules/comments/schemas";
 import { listCommentsForTarget } from "@modules/comments/tree";
+import { assertCanManageResource, type Actor } from "@utils/auth_role";
 import { isUniqueConstraintError, isUuid, slugify } from "@utils/slug";
 import { and, asc, count, desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
@@ -258,6 +259,7 @@ export const createTrip = async (
 export const updateTrip = async (
     env: AppBindings,
     id: string,
+    actor: Actor,
     input: {
         slug?: string;
         name?: string;
@@ -279,6 +281,8 @@ export const updateTrip = async (
     if (!existing) {
         throw new HTTPException(404, { message: "Trip not found" });
     }
+
+    assertCanManageResource(actor, existing.authorId, "trip");
 
     await ensureMediaExists(db, [input.coverMediaId, input.videoMediaId]);
 
@@ -321,15 +325,19 @@ export const updateTrip = async (
     return await getTrip(env, id, true);
 };
 
-export const deleteTrip = async (env: AppBindings, id: string): Promise<void> => {
+export const deleteTrip = async (env: AppBindings, id: string, actor: Actor): Promise<void> => {
     const db = drizzle(env.DB);
-    const deleted = await db
-        .delete(TripsTable)
+    const existing = await db
+        .select({ id: TripsTable.id, authorId: TripsTable.authorId })
+        .from(TripsTable)
         .where(eq(TripsTable.id, id))
-        .returning({ id: TripsTable.id })
         .get();
 
-    if (!deleted) {
+    if (!existing) {
         throw new HTTPException(404, { message: "Trip not found" });
     }
+
+    assertCanManageResource(actor, existing.authorId, "trip");
+
+    await db.delete(TripsTable).where(eq(TripsTable.id, id));
 };
