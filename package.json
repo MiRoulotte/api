@@ -15,6 +15,8 @@
         "dev": "wrangler dev --port 3010 --env dev",
         "deploy": "wrangler deploy --minify",
         "typecheck": "tsc --noEmit",
+        "test": "vitest run",
+        "openapi:export": "tsx scripts/export_openapi.ts",
         "format": "prettier --write .",
         "format:check": "prettier --check .",
         "cf-typegen": "wrangler types --env-interface=Bindings",
@@ -37,7 +39,9 @@
         "drizzle-kit": "^0.31.11",
         "prettier": "^3.10.3",
         "prettier-plugin-organize-imports": "^4.3.0",
+        "tsx": "^4.23.16",
         "typescript": "^7.1.2",
+        "vitest": "^5.1.2",
         "wrangler": "^4.177.0"
     }
 }
