@@ -1,5 +1,8 @@
+import { SessionsTable, UsersTable } from "@db/schemas";
 import { hasRole } from "@utils/auth_role";
-import { validateToken } from "@utils/crypto";
+import { getJwtClaims, validateToken } from "@utils/crypto";
+import { and, eq, gt, isNull } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/d1";
 import type { MiddlewareHandler } from "hono";
 import { getCookie } from "hono/cookie";
 import { HTTPException } from "hono/http-exception";
@@ -14,7 +17,7 @@ export interface AccessTokenPayload extends JWTPayload {
     sid?: string;
 }
 
-const extractAccessToken = (
+export const extractAccessToken = (
     header: string | undefined,
     cookie: string | undefined
 ): string | null => {
@@ -37,23 +40,54 @@ const requireRole = (requiredRole?: Role): MiddlewareHandler<AppEnv> => {
             return await next();
         }
 
-        const payload = await validateToken<AccessTokenPayload>(token, ctx.env.JWT_SECRET);
+        const payload = await validateToken<AccessTokenPayload>(
+            token,
+            ctx.env.JWT_SECRET,
+            getJwtClaims(ctx.env)
+        );
 
-        if (!payload || payload.typ !== "access" || !payload.sub || !payload.role) {
+        if (!payload || payload.typ !== "access" || !payload.sub || !payload.role || !payload.sid) {
             if (requiredRole) {
                 throw new HTTPException(401, { message: "Invalid or expired access token" });
             }
             return await next();
         }
 
-        ctx.set("userId", payload.sub);
-        ctx.set("username", payload.username);
-        ctx.set("role", payload.role);
-        if (payload.sid) {
-            ctx.set("sessionId", payload.sid);
+        const db = drizzle(ctx.env.DB);
+        const now = new Date();
+        const session = await db
+            .select({
+                userId: UsersTable.id,
+                username: UsersTable.username,
+                role: UsersTable.role,
+                isActive: UsersTable.isActive,
+                emailVerified: UsersTable.emailVerified
+            })
+            .from(SessionsTable)
+            .innerJoin(UsersTable, eq(SessionsTable.userId, UsersTable.id))
+            .where(
+                and(
+                    eq(SessionsTable.id, payload.sid),
+                    eq(SessionsTable.userId, payload.sub),
+                    isNull(SessionsTable.revokedAt),
+                    gt(SessionsTable.expiresAt, now)
+                )
+            )
+            .get();
+
+        if (!session || !session.isActive || !session.emailVerified) {
+            if (requiredRole) {
+                throw new HTTPException(401, { message: "Session is invalid or has been revoked" });
+            }
+            return await next();
         }
 
-        if (requiredRole && !hasRole(payload.role, requiredRole)) {
+        ctx.set("userId", session.userId);
+        ctx.set("username", session.username);
+        ctx.set("role", session.role);
+        ctx.set("sessionId", payload.sid);
+
+        if (requiredRole && !hasRole(session.role, requiredRole)) {
             throw new HTTPException(403, {
                 message: `You need ${requiredRole} privileges to access this endpoint`
             });

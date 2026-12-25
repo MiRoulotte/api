@@ -1,13 +1,12 @@
 import { CommentsTable, CommentSubscriptionsTable, StagesTable, TripsTable } from "@db/schemas";
 import { replyCommentTemplate } from "@emails/reply_comment";
-import { generateOpaqueToken, generateToken, sha256Hex, validateToken } from "@utils/crypto";
+import { hmacSha256Hex, sha256Hex } from "@utils/crypto";
 import { sendEmail } from "@utils/email";
 import { isUuid } from "@utils/slug";
 import { verifyTurnstile } from "@utils/turnstile";
 import { and, eq, isNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { HTTPException } from "hono/http-exception";
-import type { JWTPayload } from "jose";
 import type { AppBindings } from "../../env";
 import type { CommentStatus, SerializedComment } from "./schemas";
 import {
@@ -18,12 +17,8 @@ import {
     serializeCommentRow
 } from "./tree";
 
-const UNSUBSCRIBE_TOKEN_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
-
-interface UnsubscribePayload extends JWTPayload {
-    typ: "unsubscribe";
-    sub: string;
-}
+const deriveUnsubscribeToken = async (env: AppBindings, subscriptionId: string): Promise<string> =>
+    await hmacSha256Hex(env.UNSUBSCRIBE_SECRET, subscriptionId);
 
 interface ClientMeta {
     userAgent?: string;
@@ -123,10 +118,12 @@ const createSubscriptionIfEmail = async (
     if (!email) return;
 
     const db = drizzle(env.DB);
-    const rawToken = generateOpaqueToken(32);
+    const subscriptionId = crypto.randomUUID();
+    const rawToken = await deriveUnsubscribeToken(env, subscriptionId);
     const tokenHash = await sha256Hex(rawToken);
 
     await db.insert(CommentSubscriptionsTable).values({
+        id: subscriptionId,
         commentId,
         email,
         tokenHash,
@@ -319,14 +316,7 @@ export const replyToComment = async (
 
     if (subscription && subscription.email !== input.email) {
         try {
-            const unsubscribeToken = await generateToken(
-                {
-                    typ: "unsubscribe",
-                    sub: subscription.id
-                },
-                env.UNSUBSCRIBE_SECRET,
-                UNSUBSCRIBE_TOKEN_TTL_SECONDS
-            );
+            const unsubscribeToken = await deriveUnsubscribeToken(env, subscription.id);
             const commentUrl = buildCommentUrl(
                 env,
                 target.tripSlug,
@@ -404,12 +394,7 @@ export const unsubscribeCommentNotifications = async (
     env: AppBindings,
     token: string
 ): Promise<void> => {
-    const payload = await validateToken<UnsubscribePayload>(token, env.UNSUBSCRIBE_SECRET);
-
-    if (!payload || payload.typ !== "unsubscribe" || !payload.sub) {
-        throw new HTTPException(401, { message: "Invalid or expired unsubscribe token" });
-    }
-
+    const tokenHash = await sha256Hex(token);
     const db = drizzle(env.DB);
     const updated = await db
         .update(CommentSubscriptionsTable)
@@ -417,7 +402,12 @@ export const unsubscribeCommentNotifications = async (
             active: false,
             unsubscribedAt: new Date()
         })
-        .where(eq(CommentSubscriptionsTable.id, payload.sub))
+        .where(
+            and(
+                eq(CommentSubscriptionsTable.tokenHash, tokenHash),
+                eq(CommentSubscriptionsTable.active, true)
+            )
+        )
         .returning({ id: CommentSubscriptionsTable.id })
         .get();
 

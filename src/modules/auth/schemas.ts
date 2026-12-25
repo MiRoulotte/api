@@ -70,7 +70,8 @@ export const UpdateProfileSchema = z
     .object({
         username: z.string().trim().min(1).max(80).optional(),
         password: passwordSchema.optional(),
-        mfaEnabled: z.boolean().optional()
+        mfaEnabled: z.boolean().optional(),
+        currentPassword: z.string().min(1, "Current password is required").optional()
     })
     .openapi("UpdateProfileRequest");
 

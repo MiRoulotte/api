@@ -1,4 +1,5 @@
 import { MediaTable, StagesTable, TripsTable } from "@db/schemas";
+import { assertCanManageResource, type Actor } from "@utils/auth_role";
 import { generateOpaqueToken } from "@utils/crypto";
 import { arrayBufferToStream, sanitizeFilename, streamToArrayBuffer } from "@utils/file";
 import { count, desc, eq, or } from "drizzle-orm";
@@ -246,6 +247,7 @@ export const uploadMedia = async (
 export const updateMedia = async (
     env: AppBindings,
     id: string,
+    actor: Actor,
     input: {
         alt?: string | null;
         placeholder?: string | null;
@@ -253,6 +255,15 @@ export const updateMedia = async (
         height?: number | null;
     }
 ): Promise<SerializedMedia> => {
+    const db = drizzle(env.DB);
+    const existing = await db.select().from(MediaTable).where(eq(MediaTable.id, id)).get();
+
+    if (!existing) {
+        throw new HTTPException(404, { message: "Media not found" });
+    }
+
+    assertCanManageResource(actor, existing.createdBy, "media");
+
     const updates: Partial<typeof MediaTable.$inferInsert> = {};
 
     if (input.alt !== undefined) updates.alt = input.alt;
@@ -261,10 +272,9 @@ export const updateMedia = async (
     if (input.height !== undefined) updates.height = input.height;
 
     if (Object.keys(updates).length === 0) {
-        return await getMediaById(env, id);
+        return serializeMedia(env, existing);
     }
 
-    const db = drizzle(env.DB);
     const updated = await db
         .update(MediaTable)
         .set(updates)
@@ -282,6 +292,7 @@ export const updateMedia = async (
 export const deleteMedia = async (
     env: AppBindings,
     id: string,
+    actor: Actor,
     force: boolean = false
 ): Promise<void> => {
     const db = drizzle(env.DB);
@@ -290,6 +301,8 @@ export const deleteMedia = async (
     if (!existing) {
         throw new HTTPException(404, { message: "Media not found" });
     }
+
+    assertCanManageResource(actor, existing.createdBy, "media");
 
     if (!force) {
         const [tripRef, stageRef] = await Promise.all([

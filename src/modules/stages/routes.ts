@@ -93,14 +93,15 @@ const createStageRoute = createRoute({
 
 stagesRoutes.openapi(createStageRoute, async (ctx) => {
     const userId = ctx.var.userId;
+    const role = ctx.var.role;
 
-    if (!userId) {
+    if (!userId || !role) {
         throw new HTTPException(401, { message: "Authentication required" });
     }
 
     const { tripId } = ctx.req.valid("param");
     const body = ctx.req.valid("json");
-    const created = await createStage(ctx.env, tripId, userId, body);
+    const created = await createStage(ctx.env, tripId, { userId, role }, body);
 
     return ctx.json(created, 201);
 });
@@ -174,9 +175,16 @@ const updateStageRoute = createRoute({
 });
 
 stagesRoutes.openapi(updateStageRoute, async (ctx) => {
+    const userId = ctx.var.userId;
+    const role = ctx.var.role;
+
+    if (!userId || !role) {
+        throw new HTTPException(401, { message: "Authentication required" });
+    }
+
     const { tripId, id } = ctx.req.valid("param");
     const body = ctx.req.valid("json");
-    const updated = await updateStage(ctx.env, tripId, id, body);
+    const updated = await updateStage(ctx.env, tripId, id, { userId, role }, body);
 
     return ctx.json(updated, 200);
 });
@@ -207,9 +215,16 @@ const deleteStageRoute = createRoute({
 });
 
 stagesRoutes.openapi(deleteStageRoute, async (ctx) => {
+    const userId = ctx.var.userId;
+    const role = ctx.var.role;
+
+    if (!userId || !role) {
+        throw new HTTPException(401, { message: "Authentication required" });
+    }
+
     const { tripId, id } = ctx.req.valid("param");
 
-    await deleteStage(ctx.env, tripId, id);
+    await deleteStage(ctx.env, tripId, id, { userId, role });
     return ctx.body(null, 204);
 });
 

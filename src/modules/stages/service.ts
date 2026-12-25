@@ -8,6 +8,7 @@ import {
     type MediaSummary
 } from "@modules/trips/media_ref";
 import { resolveTripRecord, type SerializedStagePreview } from "@modules/trips/service";
+import { assertCanManageResource, type Actor } from "@utils/auth_role";
 import { isUniqueConstraintError, isUuid, slugify } from "@utils/slug";
 import { and, asc, count, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
@@ -149,7 +150,7 @@ export const getStage = async (
 export const createStage = async (
     env: AppBindings,
     tripIdOrSlug: string,
-    authorId: string,
+    actor: Actor,
     input: {
         slug?: string;
         name: string;
@@ -170,6 +171,8 @@ export const createStage = async (
     if (!trip) {
         throw new HTTPException(404, { message: "Trip not found" });
     }
+
+    assertCanManageResource(actor, trip.authorId, "trip");
 
     const slug = input.slug ?? slugify(input.name);
 
@@ -199,7 +202,7 @@ export const createStage = async (
                 stageDate: new Date(input.stageDate),
                 orderIndex: input.orderIndex,
                 publishedAt: input.status === "published" ? new Date() : null,
-                authorId
+                authorId: actor.userId
             })
             .returning()
             .get();
@@ -220,6 +223,7 @@ export const updateStage = async (
     env: AppBindings,
     tripIdOrSlug: string,
     stageId: string,
+    actor: Actor,
     input: {
         slug?: string;
         name?: string;
@@ -251,6 +255,8 @@ export const updateStage = async (
     if (!existing) {
         throw new HTTPException(404, { message: "Stage not found" });
     }
+
+    assertCanManageResource(actor, existing.authorId, "stage");
 
     await ensureMediaExists(db, [input.coverMediaId]);
 
@@ -299,7 +305,8 @@ export const updateStage = async (
 export const deleteStage = async (
     env: AppBindings,
     tripIdOrSlug: string,
-    stageId: string
+    stageId: string,
+    actor: Actor
 ): Promise<void> => {
     const trip = await resolveTripRecord(env, tripIdOrSlug, true);
 
@@ -308,13 +315,19 @@ export const deleteStage = async (
     }
 
     const db = drizzle(env.DB);
-    const deleted = await db
-        .delete(StagesTable)
+    const existing = await db
+        .select({ id: StagesTable.id, authorId: StagesTable.authorId })
+        .from(StagesTable)
         .where(and(eq(StagesTable.tripId, trip.id), eq(StagesTable.id, stageId)))
-        .returning({ id: StagesTable.id })
         .get();
 
-    if (!deleted) {
+    if (!existing) {
         throw new HTTPException(404, { message: "Stage not found" });
     }
+
+    assertCanManageResource(actor, existing.authorId, "stage");
+
+    await db
+        .delete(StagesTable)
+        .where(and(eq(StagesTable.tripId, trip.id), eq(StagesTable.id, stageId)));
 };

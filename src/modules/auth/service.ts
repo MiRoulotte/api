@@ -5,14 +5,17 @@ import {
     generateOpaqueToken,
     generateOtpCode,
     generateToken,
+    getJwtClaims,
     hashPassword,
     sha256Hex,
-    verifyPassword,
-    validateToken
+    timingSafeEqualHex,
+    validateToken,
+    verifyPassword
 } from "@utils/crypto";
 import { sendEmail } from "@utils/email";
+import { enforceRateLimit } from "@utils/rate_limit";
 import { verifyTurnstile } from "@utils/turnstile";
-import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { HTTPException } from "hono/http-exception";
 import type { JWTPayload } from "jose";
@@ -120,6 +123,7 @@ const issueTokenPair = async (
     sessionId: string,
     refreshSecret: string
 ): Promise<IssuedTokens> => {
+    const claims = getJwtClaims(env);
     const token = await generateToken(
         {
             typ: "access",
@@ -129,7 +133,8 @@ const issueTokenPair = async (
             sid: sessionId
         },
         env.JWT_SECRET,
-        ACCESS_TOKEN_TTL_SECONDS
+        ACCESS_TOKEN_TTL_SECONDS,
+        claims
     );
     const refreshToken = await generateToken(
         {
@@ -139,7 +144,8 @@ const issueTokenPair = async (
             jti: refreshSecret
         },
         env.JWT_SECRET,
-        REFRESH_TOKEN_TTL_SECONDS
+        REFRESH_TOKEN_TTL_SECONDS,
+        claims
     );
 
     return { token, refreshToken };
@@ -258,6 +264,10 @@ export const loginUser = async (
 > => {
     await enforceTurnstile(env, input.turnstileToken, meta.ipAddress);
 
+    const emailKey = await sha256Hex(input.email);
+
+    await enforceRateLimit(env.AUTH_RATE_LIMITER, `auth:login:email:${emailKey}`);
+
     const db = drizzle(env.DB);
     const user = await db
         .select({
@@ -315,7 +325,8 @@ export const loginUser = async (
                 jti: otp.id
             },
             env.JWT_SECRET,
-            MFA_OTP_TTL_SECONDS
+            MFA_OTP_TTL_SECONDS,
+            getJwtClaims(env)
         );
 
         await sendEmail(env, {
@@ -340,7 +351,11 @@ export const verifyMfaCode = async (
     input: { mfaToken: string; code: string },
     meta: ClientMeta
 ): Promise<IssuedTokens> => {
-    const payload = await validateToken<MfaChallengePayload>(input.mfaToken, env.JWT_SECRET);
+    const payload = await validateToken<MfaChallengePayload>(
+        input.mfaToken,
+        env.JWT_SECRET,
+        getJwtClaims(env)
+    );
 
     if (!payload || payload.typ !== "mfa" || !payload.sub || !payload.jti) {
         throw new HTTPException(401, { message: "Invalid or expired MFA token" });
@@ -348,36 +363,33 @@ export const verifyMfaCode = async (
 
     const db = drizzle(env.DB);
     const now = new Date();
+    // Atomically increment attempts before checking to prevent parallel TOCTOU brute force
     const otp = await db
-        .select({
-            id: OtpsTable.id,
-            codeHash: OtpsTable.codeHash,
-            attempts: OtpsTable.attempts
-        })
-        .from(OtpsTable)
+        .update(OtpsTable)
+        .set({ attempts: sql`${OtpsTable.attempts} + 1` })
         .where(
             and(
                 eq(OtpsTable.id, payload.jti),
                 eq(OtpsTable.userId, payload.sub),
                 eq(OtpsTable.purpose, "mfa"),
                 isNull(OtpsTable.consumedAt),
-                gt(OtpsTable.expiresAt, now)
+                gt(OtpsTable.expiresAt, now),
+                lt(OtpsTable.attempts, MAX_OTP_ATTEMPTS)
             )
         )
+        .returning({
+            id: OtpsTable.id,
+            codeHash: OtpsTable.codeHash
+        })
         .get();
 
-    if (!otp || otp.attempts >= MAX_OTP_ATTEMPTS) {
+    if (!otp) {
         throw new HTTPException(401, { message: "Invalid or expired verification code" });
     }
 
     const providedHash = await sha256Hex(input.code);
 
-    if (providedHash !== otp.codeHash) {
-        await db
-            .update(OtpsTable)
-            .set({ attempts: sql`${OtpsTable.attempts} + 1` })
-            .where(eq(OtpsTable.id, otp.id));
-
+    if (!timingSafeEqualHex(providedHash, otp.codeHash)) {
         throw new HTTPException(401, { message: "Invalid verification code" });
     }
 
@@ -409,7 +421,11 @@ export const rotateRefreshSession = async (
     env: AppBindings,
     refreshToken: string
 ): Promise<IssuedTokens> => {
-    const payload = await validateToken<RefreshTokenPayload>(refreshToken, env.JWT_SECRET);
+    const payload = await validateToken<RefreshTokenPayload>(
+        refreshToken,
+        env.JWT_SECRET,
+        getJwtClaims(env)
+    );
 
     if (!payload || payload.typ !== "refresh" || !payload.sub || !payload.sid || !payload.jti) {
         throw new HTTPException(401, { message: "Invalid or expired refresh token" });
@@ -478,6 +494,56 @@ export const revokeSession = async (
         );
 };
 
+export const revokeSessionFromTokens = async (
+    env: AppBindings,
+    tokens: { accessToken: string | null; refreshToken: string | undefined }
+): Promise<void> => {
+    const claims = getJwtClaims(env);
+
+    if (tokens.accessToken) {
+        const accessPayload = await validateToken<{ typ?: string; sub?: string; sid?: string }>(
+            tokens.accessToken,
+            env.JWT_SECRET,
+            claims
+        );
+
+        if (accessPayload?.typ === "access" && accessPayload.sub && accessPayload.sid) {
+            await revokeSession(env, accessPayload.sub, accessPayload.sid);
+            return;
+        }
+    }
+
+    if (tokens.refreshToken) {
+        const refreshPayload = await validateToken<RefreshTokenPayload>(
+            tokens.refreshToken,
+            env.JWT_SECRET,
+            claims
+        );
+
+        if (
+            refreshPayload?.typ === "refresh" &&
+            refreshPayload.sub &&
+            refreshPayload.sid &&
+            refreshPayload.jti
+        ) {
+            const db = drizzle(env.DB);
+            const providedHash = await sha256Hex(refreshPayload.jti);
+
+            await db
+                .update(SessionsTable)
+                .set({ revokedAt: new Date() })
+                .where(
+                    and(
+                        eq(SessionsTable.id, refreshPayload.sid),
+                        eq(SessionsTable.userId, refreshPayload.sub),
+                        eq(SessionsTable.refreshHash, providedHash),
+                        isNull(SessionsTable.revokedAt)
+                    )
+                );
+        }
+    }
+};
+
 export const getUserProfile = async (env: AppBindings, userId: string): Promise<SerializedUser> => {
     const db = drizzle(env.DB);
     const user = await db
@@ -496,8 +562,43 @@ export const getUserProfile = async (env: AppBindings, userId: string): Promise<
 export const updateUserProfile = async (
     env: AppBindings,
     userId: string,
-    input: { username?: string; password?: string; mfaEnabled?: boolean }
-): Promise<SerializedUser> => {
+    input: {
+        username?: string;
+        password?: string;
+        mfaEnabled?: boolean;
+        currentPassword?: string;
+    }
+): Promise<{ user: SerializedUser; sessionsRevoked: boolean }> => {
+    const db = drizzle(env.DB);
+    const existing = await db
+        .select({
+            ...userPublicColumns,
+            passwordHash: UsersTable.passwordHash
+        })
+        .from(UsersTable)
+        .where(eq(UsersTable.id, userId))
+        .get();
+
+    if (!existing) {
+        throw new HTTPException(404, { message: "User not found" });
+    }
+
+    const isChangingPassword = input.password !== undefined;
+    const isDisablingMfa = input.mfaEnabled === false && existing.mfaEnabled;
+
+    if (isChangingPassword || isDisablingMfa) {
+        if (!input.currentPassword) {
+            throw new HTTPException(400, {
+                message:
+                    "Current password is required to change password or disable two-factor authentication"
+            });
+        }
+
+        if (!(await verifyPassword(input.currentPassword, existing.passwordHash))) {
+            throw new HTTPException(401, { message: "Current password is incorrect" });
+        }
+    }
+
     const updates: Partial<typeof UsersTable.$inferInsert> = {};
 
     if (input.username !== undefined) updates.username = input.username;
@@ -508,10 +609,9 @@ export const updateUserProfile = async (
     }
 
     if (Object.keys(updates).length === 0) {
-        return await getUserProfile(env, userId);
+        return { user: serializeUser(existing), sessionsRevoked: false };
     }
 
-    const db = drizzle(env.DB);
     const updated = await db
         .update(UsersTable)
         .set(updates)
@@ -523,5 +623,12 @@ export const updateUserProfile = async (
         throw new HTTPException(404, { message: "User not found" });
     }
 
-    return serializeUser(updated);
+    if (isChangingPassword) {
+        await db
+            .update(SessionsTable)
+            .set({ revokedAt: new Date() })
+            .where(and(eq(SessionsTable.userId, userId), isNull(SessionsTable.revokedAt)));
+    }
+
+    return { user: serializeUser(updated), sessionsRevoked: isChangingPassword };
 };

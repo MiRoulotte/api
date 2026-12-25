@@ -1,5 +1,6 @@
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi";
-import { authReader } from "@middlewares/auth";
+import { authReader, extractAccessToken } from "@middlewares/auth";
+import { rateLimitByIp } from "@utils/rate_limit";
 import { validationHook } from "@utils/validation_hook";
 import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
@@ -24,7 +25,7 @@ import {
     loginUser,
     REFRESH_TOKEN_TTL_SECONDS,
     registerUser,
-    revokeSession,
+    revokeSessionFromTokens,
     rotateRefreshSession,
     updateUserProfile,
     verifyMfaCode,
@@ -69,6 +70,7 @@ const registerRoute = createRoute({
     method: "post",
     path: "/register",
     tags: ["Auth"],
+    middleware: [rateLimitByIp("AUTH_RATE_LIMITER", "auth:register")] as const,
     request: {
         body: {
             required: true,
@@ -91,6 +93,10 @@ const registerRoute = createRoute({
         422: {
             description: "Validation error",
             content: { "application/json": { schema: ErrorResponseSchema } }
+        },
+        429: {
+            description: "Too many requests",
+            content: { "application/json": { schema: ErrorResponseSchema } }
         }
     }
 });
@@ -106,6 +112,7 @@ const verifyEmailRoute = createRoute({
     method: "post",
     path: "/verify-email",
     tags: ["Auth"],
+    middleware: [rateLimitByIp("AUTH_RATE_LIMITER", "auth:verify-email")] as const,
     request: {
         body: {
             required: true,
@@ -116,6 +123,10 @@ const verifyEmailRoute = createRoute({
         204: { description: "Email verified" },
         401: {
             description: "Invalid or expired verification token",
+            content: { "application/json": { schema: ErrorResponseSchema } }
+        },
+        429: {
+            description: "Too many requests",
             content: { "application/json": { schema: ErrorResponseSchema } }
         }
     }
@@ -132,6 +143,7 @@ const loginRoute = createRoute({
     method: "post",
     path: "/login",
     tags: ["Auth"],
+    middleware: [rateLimitByIp("AUTH_RATE_LIMITER", "auth:login")] as const,
     request: {
         body: {
             required: true,
@@ -158,6 +170,10 @@ const loginRoute = createRoute({
                     schema: MfaRequiredSchema.or(ErrorResponseSchema)
                 }
             }
+        },
+        429: {
+            description: "Too many requests",
+            content: { "application/json": { schema: ErrorResponseSchema } }
         }
     }
 });
@@ -188,6 +204,7 @@ const verifyMfaRoute = createRoute({
     method: "post",
     path: "/verify-two-factor-auth",
     tags: ["Auth"],
+    middleware: [rateLimitByIp("AUTH_RATE_LIMITER", "auth:mfa")] as const,
     request: {
         body: {
             required: true,
@@ -205,6 +222,10 @@ const verifyMfaRoute = createRoute({
         },
         401: {
             description: "Invalid or expired MFA token/code",
+            content: { "application/json": { schema: ErrorResponseSchema } }
+        },
+        429: {
+            description: "Too many requests",
             content: { "application/json": { schema: ErrorResponseSchema } }
         }
     }
@@ -226,6 +247,7 @@ const refreshRoute = createRoute({
     method: "post",
     path: "/refresh",
     tags: ["Auth"],
+    middleware: [rateLimitByIp("REFRESH_RATE_LIMITER", "auth:refresh")] as const,
     request: {
         body: {
             required: false,
@@ -243,6 +265,10 @@ const refreshRoute = createRoute({
         },
         401: {
             description: "Invalid or revoked refresh token",
+            content: { "application/json": { schema: ErrorResponseSchema } }
+        },
+        429: {
+            description: "Too many requests",
             content: { "application/json": { schema: ErrorResponseSchema } }
         }
     }
@@ -313,8 +339,12 @@ const updateProfileRoute = createRoute({
             description: "Updated user profile",
             content: { "application/json": { schema: UserSchema } }
         },
+        400: {
+            description: "Current password required",
+            content: { "application/json": { schema: ErrorResponseSchema } }
+        },
         401: {
-            description: "Authentication required",
+            description: "Authentication required or current password incorrect",
             content: { "application/json": { schema: ErrorResponseSchema } }
         }
     }
@@ -328,33 +358,32 @@ authRoutes.openapi(updateProfileRoute, async (ctx) => {
     }
 
     const body = ctx.req.valid("json");
-    const user = await updateUserProfile(ctx.env, userId, body);
+    const result = await updateUserProfile(ctx.env, userId, body);
 
-    return ctx.json(user, 200);
+    if (result.sessionsRevoked) {
+        clearSessionCookies(ctx);
+    }
+
+    return ctx.json(result.user, 200);
 });
 
 const logoutRoute = createRoute({
     method: "delete",
     path: "/logout",
     tags: ["Auth"],
-    middleware: [authReader] as const,
     responses: {
-        204: { description: "Logged out" },
-        401: {
-            description: "Authentication required",
-            content: { "application/json": { schema: ErrorResponseSchema } }
-        }
+        204: { description: "Logged out and session cookies cleared" }
     }
 });
 
 authRoutes.openapi(logoutRoute, async (ctx) => {
-    const userId = ctx.var.userId;
+    const accessToken = extractAccessToken(
+        ctx.req.header("Authorization"),
+        getCookie(ctx, "token")
+    );
+    const refreshToken = getCookie(ctx, "refresh");
 
-    if (!userId) {
-        throw new HTTPException(401, { message: "Authentication required" });
-    }
-
-    await revokeSession(ctx.env, userId, ctx.var.sessionId);
+    await revokeSessionFromTokens(ctx.env, { accessToken, refreshToken });
     clearSessionCookies(ctx);
     return ctx.body(null, 204);
 });
