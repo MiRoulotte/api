@@ -1,4 +1,6 @@
 import { StagesTable } from "@db/schemas";
+import type { SerializedComment } from "@modules/comments/schemas";
+import { listCommentsForTarget } from "@modules/comments/tree";
 import {
     ensureMediaExists,
     loadMediaMap,
@@ -18,6 +20,7 @@ export interface SerializedStage extends SerializedStagePreview {
     keywords: string[] | null;
     allowComments: boolean;
     authorId: string | null;
+    comments: SerializedComment[];
     createdAt: string;
     updatedAt: string | null;
 }
@@ -115,7 +118,20 @@ export const getStage = async (
         throw new HTTPException(404, { message: "Stage not found" });
     }
 
-    const mediaMap = await loadMediaMap(db, env, [stage.coverMediaId]);
+    const [mediaMap, comments] = await Promise.all([
+        loadMediaMap(db, env, [stage.coverMediaId]),
+        listCommentsForTarget(
+            db,
+            env,
+            {
+                tripId: trip.id,
+                stageId: stage.id,
+                tripSlug: trip.slug,
+                stageSlug: stage.slug
+            },
+            isEditor
+        )
+    ]);
 
     return {
         ...serializeStagePreview(env, trip.slug, stage, mediaMap),
@@ -124,6 +140,7 @@ export const getStage = async (
         keywords: stage.keywords,
         allowComments: stage.allowComments,
         authorId: stage.authorId,
+        comments,
         createdAt: stage.createdAt.toISOString(),
         updatedAt: stage.updatedAt ? stage.updatedAt.toISOString() : null
     };
