@@ -1,6 +1,8 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import authRoutes from "@modules/auth/routes";
 import mediaRoutes from "@modules/media/routes";
+import stagesRoutes from "@modules/stages/routes";
+import tripsRoutes from "@modules/trips/routes";
 import { validationHook } from "@utils/validation_hook";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
@@ -26,6 +28,8 @@ app.get("/health", (ctx) => ctx.json({ status: "ok" }, 200));
 
 app.route("/auth", authRoutes);
 app.route("/media", mediaRoutes);
+app.route("/trips", tripsRoutes);
+app.route("/trips/:tripId/stages", stagesRoutes);
 
 app.use("/openapi.json", async (ctx, next) => {
     if (ctx.env.ENVIRONMENT === "production") {
