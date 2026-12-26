@@ -202,7 +202,7 @@ authRoutes.openapi(loginRoute, async (ctx) => {
 
 const verifyMfaRoute = createRoute({
     method: "post",
-    path: "/verify-two-factor-auth",
+    path: "/verify-mfa",
     tags: ["Auth"],
     middleware: [rateLimitByIp("AUTH_RATE_LIMITER", "auth:mfa")] as const,
     request: {
@@ -324,7 +324,7 @@ authRoutes.openapi(getProfileRoute, async (ctx) => {
 });
 
 const updateProfileRoute = createRoute({
-    method: "put",
+    method: "patch",
     path: "/profile",
     tags: ["Auth"],
     middleware: [authReader] as const,

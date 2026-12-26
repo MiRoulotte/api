@@ -39,7 +39,7 @@ export const loadMediaMap = async (
     const rows = await db
         .select({
             id: MediaTable.id,
-            r2Key: MediaTable.r2Key,
+            storageKey: MediaTable.storageKey,
             type: MediaTable.type,
             mimeType: MediaTable.mimeType,
             width: MediaTable.width,
@@ -53,7 +53,7 @@ export const loadMediaMap = async (
     for (const row of rows) {
         map.set(row.id, {
             id: row.id,
-            url: `${env.CDN_HOST}/${row.r2Key}`,
+            url: `${env.CDN_HOST}/${row.storageKey}`,
             type: row.type,
             mimeType: row.mimeType,
             width: row.width,

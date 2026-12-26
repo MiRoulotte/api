@@ -153,7 +153,7 @@ export const listComments = async (
     const rows = await fetchCommentRowsWithSlugs(db, whereClause);
 
     return buildCommentTree(
-        rows.map((row) => serializeCommentRow(env, row)),
+        rows.map((row) => serializeCommentRow(env, row, isEditor)),
         { includeOrphans: isEditor && Boolean(input.status) }
     );
 };
@@ -186,7 +186,9 @@ export const getCommentById = async (
             ...(isEditor ? [] : [eq(CommentsTable.status, "approved")])
         )
     );
-    const tree = buildCommentTree(allTargetRows.map((row) => serializeCommentRow(env, row)));
+    const tree = buildCommentTree(
+        allTargetRows.map((row) => serializeCommentRow(env, row, isEditor))
+    );
 
     const findNode = (nodes: SerializedComment[]): SerializedComment | undefined => {
         for (const node of nodes) {
@@ -200,7 +202,7 @@ export const getCommentById = async (
         return undefined;
     };
 
-    return findNode(tree) ?? serializeCommentRow(env, root);
+    return findNode(tree) ?? serializeCommentRow(env, root, isEditor);
 };
 
 export const createComment = async (
@@ -241,11 +243,15 @@ export const createComment = async (
 
     await createSubscriptionIfEmail(env, created.id, input.email);
 
-    return serializeCommentRow(env, {
-        comment: created,
-        tripSlug: target.tripSlug,
-        stageSlug: target.stageSlug
-    });
+    return serializeCommentRow(
+        env,
+        {
+            comment: created,
+            tripSlug: target.tripSlug,
+            stageSlug: target.stageSlug
+        },
+        meta.isEditor
+    );
 };
 
 export const replyToComment = async (
@@ -344,11 +350,15 @@ export const replyToComment = async (
         }
     }
 
-    return serializeCommentRow(env, {
-        comment: created,
-        tripSlug: target.tripSlug,
-        stageSlug: target.stageSlug
-    });
+    return serializeCommentRow(
+        env,
+        {
+            comment: created,
+            tripSlug: target.tripSlug,
+            stageSlug: target.stageSlug
+        },
+        meta.isEditor
+    );
 };
 
 export const updateComment = async (

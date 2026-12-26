@@ -17,10 +17,10 @@ import type { AppBindings } from "../../env";
 
 export interface SerializedStage extends SerializedStagePreview {
     content: unknown[];
-    contentVersion: number;
+    version?: number;
     keywords: string[] | null;
     allowComments: boolean;
-    authorId: string | null;
+    authorId?: string | null;
     comments: SerializedComment[];
     createdAt: string;
     updatedAt: string | null;
@@ -30,7 +30,8 @@ const serializeStagePreview = (
     env: AppBindings,
     tripSlug: string,
     row: typeof StagesTable.$inferSelect,
-    mediaMap: Map<string, MediaSummary>
+    mediaMap: Map<string, MediaSummary>,
+    isEditor: boolean
 ): SerializedStagePreview => ({
     id: row.id,
     tripId: row.tripId,
@@ -38,10 +39,9 @@ const serializeStagePreview = (
     name: row.name,
     title: row.title,
     description: row.description,
-    coverMedia: row.coverMediaId ? (mediaMap.get(row.coverMediaId) ?? null) : null,
-    status: row.status,
-    stageDate: row.stageDate.toISOString(),
-    orderIndex: row.orderIndex,
+    cover: row.coverId ? (mediaMap.get(row.coverId) ?? null) : null,
+    ...(isEditor ? { status: row.status } : {}),
+    date: row.date.toISOString(),
     publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
     url: `${env.HOST}/${tripSlug}/${row.slug}`
 });
@@ -71,7 +71,7 @@ export const listStages = async (
             .select()
             .from(StagesTable)
             .where(whereClause)
-            .orderBy(asc(StagesTable.orderIndex), asc(StagesTable.stageDate))
+            .orderBy(asc(StagesTable.date))
             .limit(input.limit)
             .offset(offset),
         db.select({ total: count() }).from(StagesTable).where(whereClause).get()
@@ -80,12 +80,12 @@ export const listStages = async (
     const mediaMap = await loadMediaMap(
         db,
         env,
-        rows.map((row) => row.coverMediaId)
+        rows.map((row) => row.coverId)
     );
     const total = totalRow?.total ?? 0;
 
     return {
-        items: rows.map((row) => serializeStagePreview(env, trip.slug, row, mediaMap)),
+        items: rows.map((row) => serializeStagePreview(env, trip.slug, row, mediaMap, isEditor)),
         page: input.page,
         limit: input.limit,
         total,
@@ -120,7 +120,7 @@ export const getStage = async (
     }
 
     const [mediaMap, comments] = await Promise.all([
-        loadMediaMap(db, env, [stage.coverMediaId]),
+        loadMediaMap(db, env, [stage.coverId]),
         listCommentsForTarget(
             db,
             env,
@@ -135,12 +135,11 @@ export const getStage = async (
     ]);
 
     return {
-        ...serializeStagePreview(env, trip.slug, stage, mediaMap),
+        ...serializeStagePreview(env, trip.slug, stage, mediaMap, isEditor),
         content: stage.content,
-        contentVersion: stage.contentVersion,
+        ...(isEditor ? { version: stage.version, authorId: stage.authorId } : {}),
         keywords: stage.keywords,
         allowComments: stage.allowComments,
-        authorId: stage.authorId,
         comments,
         createdAt: stage.createdAt.toISOString(),
         updatedAt: stage.updatedAt ? stage.updatedAt.toISOString() : null
@@ -156,14 +155,13 @@ export const createStage = async (
         name: string;
         title: string;
         description?: string | null;
-        coverMediaId?: string | null;
+        coverId?: string | null;
         content: unknown[];
-        contentVersion: number;
+        version: number;
         keywords?: string[] | null;
         status: ContentStatus;
         allowComments: boolean;
-        stageDate: string;
-        orderIndex: number;
+        date: string;
     }
 ): Promise<SerializedStage> => {
     const trip = await resolveTripRecord(env, tripIdOrSlug, true);
@@ -182,7 +180,7 @@ export const createStage = async (
 
     const db = drizzle(env.DB);
 
-    await ensureMediaExists(db, [input.coverMediaId]);
+    await ensureMediaExists(db, [input.coverId]);
 
     try {
         const created = await db
@@ -193,14 +191,13 @@ export const createStage = async (
                 name: input.name,
                 title: input.title,
                 description: input.description ?? null,
-                coverMediaId: input.coverMediaId ?? null,
+                coverId: input.coverId ?? null,
                 content: input.content,
-                contentVersion: input.contentVersion,
+                version: input.version,
                 keywords: input.keywords ?? null,
                 status: input.status,
                 allowComments: input.allowComments,
-                stageDate: new Date(input.stageDate),
-                orderIndex: input.orderIndex,
+                date: new Date(input.date),
                 publishedAt: input.status === "published" ? new Date() : null,
                 authorId: actor.userId
             })
@@ -229,14 +226,13 @@ export const updateStage = async (
         name?: string;
         title?: string;
         description?: string | null;
-        coverMediaId?: string | null;
+        coverId?: string | null;
         content?: unknown[];
-        contentVersion?: number;
+        version?: number;
         keywords?: string[] | null;
         status?: ContentStatus;
         allowComments?: boolean;
-        stageDate?: string;
-        orderIndex?: number;
+        date?: string;
     }
 ): Promise<SerializedStage> => {
     const trip = await resolveTripRecord(env, tripIdOrSlug, true);
@@ -258,7 +254,7 @@ export const updateStage = async (
 
     assertCanManageResource(actor, existing.authorId, "stage");
 
-    await ensureMediaExists(db, [input.coverMediaId]);
+    await ensureMediaExists(db, [input.coverId]);
 
     const updates: Partial<typeof StagesTable.$inferInsert> = {};
 
@@ -266,13 +262,12 @@ export const updateStage = async (
     if (input.name !== undefined) updates.name = input.name;
     if (input.title !== undefined) updates.title = input.title;
     if (input.description !== undefined) updates.description = input.description;
-    if (input.coverMediaId !== undefined) updates.coverMediaId = input.coverMediaId;
+    if (input.coverId !== undefined) updates.coverId = input.coverId;
     if (input.content !== undefined) updates.content = input.content;
-    if (input.contentVersion !== undefined) updates.contentVersion = input.contentVersion;
+    if (input.version !== undefined) updates.version = input.version;
     if (input.keywords !== undefined) updates.keywords = input.keywords;
     if (input.allowComments !== undefined) updates.allowComments = input.allowComments;
-    if (input.stageDate !== undefined) updates.stageDate = new Date(input.stageDate);
-    if (input.orderIndex !== undefined) updates.orderIndex = input.orderIndex;
+    if (input.date !== undefined) updates.date = new Date(input.date);
 
     if (input.status !== undefined) {
         updates.status = input.status;

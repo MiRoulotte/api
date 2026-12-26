@@ -36,10 +36,14 @@ describe("HTTP contract", () => {
 
         expect(doc.openapi).toBe("3.1.0");
         expect(doc.paths["/auth/login"]).toBeDefined();
+        expect(doc.paths["/auth/verify-mfa"]).toBeDefined();
+        expect(doc.paths["/users"]).toBeDefined();
         expect(doc.paths["/media"]).toBeDefined();
         expect(doc.paths["/trips"]).toBeDefined();
         expect(doc.paths["/trips/{tripId}/stages"]).toBeDefined();
         expect(doc.paths["/comments"]).toBeDefined();
+        expect(doc.paths["/comments/unsubscribe"]).toBeDefined();
+        expect(doc.paths["/comments/{id}/replies"]).toBeDefined();
     });
 
     it("hides /openapi.json in production", async () => {
@@ -58,8 +62,10 @@ describe("HTTP contract", () => {
         const env = createTestEnv("development");
         const profile = await app.request("/auth/profile", undefined, env);
         const media = await app.request("/media", undefined, env);
+        const users = await app.request("/users", undefined, env);
 
         expect(profile.status).toBe(401);
         expect(media.status).toBe(401);
+        expect(users.status).toBe(401);
     });
 });

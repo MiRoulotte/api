@@ -21,10 +21,9 @@ export interface SerializedStagePreview {
     name: string;
     title: string;
     description: string | null;
-    coverMedia: MediaSummary | null;
-    status: ContentStatus;
-    stageDate: string;
-    orderIndex: number;
+    cover: MediaSummary | null;
+    status?: ContentStatus;
+    date: string;
     publishedAt: string | null;
     url: string;
 }
@@ -35,20 +34,20 @@ export interface SerializedTripPreview {
     name: string;
     title: string;
     description: string | null;
-    coverMedia: MediaSummary | null;
-    videoMedia: MediaSummary | null;
-    status: ContentStatus;
-    tripDate: string;
+    cover: MediaSummary | null;
+    videoUrl: string | null;
+    status?: ContentStatus;
+    date: string;
     publishedAt: string | null;
     url: string;
 }
 
 export interface SerializedTrip extends SerializedTripPreview {
     content: unknown[];
-    contentVersion: number;
+    version?: number;
     keywords: string[] | null;
     allowComments: boolean;
-    authorId: string | null;
+    authorId?: string | null;
     stages: SerializedStagePreview[];
     comments: SerializedComment[];
     createdAt: string;
@@ -58,17 +57,18 @@ export interface SerializedTrip extends SerializedTripPreview {
 const serializeTripPreview = (
     env: AppBindings,
     row: typeof TripsTable.$inferSelect,
-    mediaMap: Map<string, MediaSummary>
+    mediaMap: Map<string, MediaSummary>,
+    isEditor: boolean
 ): SerializedTripPreview => ({
     id: row.id,
     slug: row.slug,
     name: row.name,
     title: row.title,
     description: row.description,
-    coverMedia: row.coverMediaId ? (mediaMap.get(row.coverMediaId) ?? null) : null,
-    videoMedia: row.videoMediaId ? (mediaMap.get(row.videoMediaId) ?? null) : null,
-    status: row.status,
-    tripDate: row.tripDate.toISOString(),
+    cover: row.coverId ? (mediaMap.get(row.coverId) ?? null) : null,
+    videoUrl: row.videoUrl,
+    ...(isEditor ? { status: row.status } : {}),
+    date: row.date.toISOString(),
     publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
     url: `${env.HOST}/${row.slug}`
 });
@@ -107,7 +107,7 @@ export const listTrips = async (
             .select()
             .from(TripsTable)
             .where(whereClause)
-            .orderBy(desc(TripsTable.tripDate))
+            .orderBy(desc(TripsTable.date))
             .limit(input.limit)
             .offset(offset),
         db.select({ total: count() }).from(TripsTable).where(whereClause).get()
@@ -116,12 +116,12 @@ export const listTrips = async (
     const mediaMap = await loadMediaMap(
         db,
         env,
-        rows.flatMap((row) => [row.coverMediaId, row.videoMediaId])
+        rows.map((row) => row.coverId)
     );
     const total = totalRow?.total ?? 0;
 
     return {
-        items: rows.map((row) => serializeTripPreview(env, row, mediaMap)),
+        items: rows.map((row) => serializeTripPreview(env, row, mediaMap, isEditor)),
         page: input.page,
         limit: input.limit,
         total,
@@ -146,11 +146,7 @@ export const getTrip = async (
         : and(eq(StagesTable.tripId, trip.id), eq(StagesTable.status, "published"));
 
     const [stages, comments] = await Promise.all([
-        db
-            .select()
-            .from(StagesTable)
-            .where(stageWhere)
-            .orderBy(asc(StagesTable.orderIndex), asc(StagesTable.stageDate)),
+        db.select().from(StagesTable).where(stageWhere).orderBy(asc(StagesTable.date)),
         listCommentsForTarget(
             db,
             env,
@@ -165,18 +161,16 @@ export const getTrip = async (
     ]);
 
     const mediaMap = await loadMediaMap(db, env, [
-        trip.coverMediaId,
-        trip.videoMediaId,
-        ...stages.map((stage) => stage.coverMediaId)
+        trip.coverId,
+        ...stages.map((stage) => stage.coverId)
     ]);
 
     return {
-        ...serializeTripPreview(env, trip, mediaMap),
+        ...serializeTripPreview(env, trip, mediaMap, isEditor),
         content: trip.content,
-        contentVersion: trip.contentVersion,
+        ...(isEditor ? { version: trip.version, authorId: trip.authorId } : {}),
         keywords: trip.keywords,
         allowComments: trip.allowComments,
-        authorId: trip.authorId,
         stages: stages.map((stage) => ({
             id: stage.id,
             tripId: stage.tripId,
@@ -184,10 +178,9 @@ export const getTrip = async (
             name: stage.name,
             title: stage.title,
             description: stage.description,
-            coverMedia: stage.coverMediaId ? (mediaMap.get(stage.coverMediaId) ?? null) : null,
-            status: stage.status,
-            stageDate: stage.stageDate.toISOString(),
-            orderIndex: stage.orderIndex,
+            cover: stage.coverId ? (mediaMap.get(stage.coverId) ?? null) : null,
+            ...(isEditor ? { status: stage.status } : {}),
+            date: stage.date.toISOString(),
             publishedAt: stage.publishedAt ? stage.publishedAt.toISOString() : null,
             url: `${env.HOST}/${trip.slug}/${stage.slug}`
         })),
@@ -205,14 +198,14 @@ export const createTrip = async (
         name: string;
         title: string;
         description?: string | null;
-        coverMediaId?: string | null;
-        videoMediaId?: string | null;
+        coverId?: string | null;
+        videoUrl?: string | null;
         content: unknown[];
-        contentVersion: number;
+        version: number;
         keywords?: string[] | null;
         status: ContentStatus;
         allowComments: boolean;
-        tripDate: string;
+        date: string;
     }
 ): Promise<SerializedTrip> => {
     const db = drizzle(env.DB);
@@ -222,7 +215,7 @@ export const createTrip = async (
         throw new HTTPException(422, { message: "Could not derive a valid slug from name" });
     }
 
-    await ensureMediaExists(db, [input.coverMediaId, input.videoMediaId]);
+    await ensureMediaExists(db, [input.coverId]);
 
     try {
         const created = await db
@@ -232,14 +225,14 @@ export const createTrip = async (
                 name: input.name,
                 title: input.title,
                 description: input.description ?? null,
-                coverMediaId: input.coverMediaId ?? null,
-                videoMediaId: input.videoMediaId ?? null,
+                coverId: input.coverId ?? null,
+                videoUrl: input.videoUrl ?? null,
                 content: input.content,
-                contentVersion: input.contentVersion,
+                version: input.version,
                 keywords: input.keywords ?? null,
                 status: input.status,
                 allowComments: input.allowComments,
-                tripDate: new Date(input.tripDate),
+                date: new Date(input.date),
                 publishedAt: input.status === "published" ? new Date() : null,
                 authorId
             })
@@ -265,14 +258,14 @@ export const updateTrip = async (
         name?: string;
         title?: string;
         description?: string | null;
-        coverMediaId?: string | null;
-        videoMediaId?: string | null;
+        coverId?: string | null;
+        videoUrl?: string | null;
         content?: unknown[];
-        contentVersion?: number;
+        version?: number;
         keywords?: string[] | null;
         status?: ContentStatus;
         allowComments?: boolean;
-        tripDate?: string;
+        date?: string;
     }
 ): Promise<SerializedTrip> => {
     const db = drizzle(env.DB);
@@ -284,7 +277,7 @@ export const updateTrip = async (
 
     assertCanManageResource(actor, existing.authorId, "trip");
 
-    await ensureMediaExists(db, [input.coverMediaId, input.videoMediaId]);
+    await ensureMediaExists(db, [input.coverId]);
 
     const updates: Partial<typeof TripsTable.$inferInsert> = {};
 
@@ -292,13 +285,13 @@ export const updateTrip = async (
     if (input.name !== undefined) updates.name = input.name;
     if (input.title !== undefined) updates.title = input.title;
     if (input.description !== undefined) updates.description = input.description;
-    if (input.coverMediaId !== undefined) updates.coverMediaId = input.coverMediaId;
-    if (input.videoMediaId !== undefined) updates.videoMediaId = input.videoMediaId;
+    if (input.coverId !== undefined) updates.coverId = input.coverId;
+    if (input.videoUrl !== undefined) updates.videoUrl = input.videoUrl;
     if (input.content !== undefined) updates.content = input.content;
-    if (input.contentVersion !== undefined) updates.contentVersion = input.contentVersion;
+    if (input.version !== undefined) updates.version = input.version;
     if (input.keywords !== undefined) updates.keywords = input.keywords;
     if (input.allowComments !== undefined) updates.allowComments = input.allowComments;
-    if (input.tripDate !== undefined) updates.tripDate = new Date(input.tripDate);
+    if (input.date !== undefined) updates.date = new Date(input.date);
 
     if (input.status !== undefined) {
         updates.status = input.status;
