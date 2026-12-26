@@ -66,6 +66,7 @@
     ],
     "env": {
         "dev": {
+            "routes": [],
             "d1_databases": [
                 {
                     "binding": "DB",

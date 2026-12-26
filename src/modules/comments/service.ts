@@ -152,7 +152,10 @@ export const listComments = async (
 
     const rows = await fetchCommentRowsWithSlugs(db, whereClause);
 
-    return buildCommentTree(rows.map((row) => serializeCommentRow(env, row)));
+    return buildCommentTree(
+        rows.map((row) => serializeCommentRow(env, row)),
+        { includeOrphans: isEditor && Boolean(input.status) }
+    );
 };
 
 export const getCommentById = async (

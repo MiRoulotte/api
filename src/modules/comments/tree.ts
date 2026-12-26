@@ -38,7 +38,11 @@ export const serializeCommentRow = (
     updatedAt: row.comment.updatedAt ? row.comment.updatedAt.toISOString() : null
 });
 
-export const buildCommentTree = (items: SerializedComment[]): SerializedComment[] => {
+export const buildCommentTree = (
+    items: SerializedComment[],
+    options?: { includeOrphans?: boolean }
+): SerializedComment[] => {
+    const includeOrphans = options?.includeOrphans ?? false;
     const map = new Map<string, SerializedComment>();
 
     for (const item of items) {
@@ -53,7 +57,7 @@ export const buildCommentTree = (items: SerializedComment[]): SerializedComment[
 
         if (parent) {
             parent.replies.push(node);
-        } else {
+        } else if (!item.parentId || includeOrphans) {
             roots.push(node);
         }
     }
@@ -101,7 +105,8 @@ export const listCommentsForTarget = async (
                 tripSlug: target.tripSlug,
                 stageSlug: target.stageSlug
             })
-        )
+        ),
+        { includeOrphans: isEditor && Boolean(statusFilter) }
     );
 };
 
