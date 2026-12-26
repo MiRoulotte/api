@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c9455d9a-05e7-44be-84d1-6780d2bc51f3",
+  "id": "c90ebd56-940c-4084-8a9b-fe0b2762fcfa",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "otps": {
@@ -560,8 +560,8 @@
           "notNull": true,
           "autoincrement": false
         },
-        "r2_key": {
-          "name": "r2_key",
+        "storage_key": {
+          "name": "storage_key",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -640,10 +640,10 @@
         }
       },
       "indexes": {
-        "media_r2_key_unique": {
-          "name": "media_r2_key_unique",
+        "media_storage_key_unique": {
+          "name": "media_storage_key_unique",
           "columns": [
-            "r2_key"
+            "storage_key"
           ],
           "isUnique": true
         },

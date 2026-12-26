@@ -32,7 +32,6 @@ const FOLDER_BY_TYPE: Record<MediaType, string> = {
 
 export interface SerializedMedia {
     id: string;
-    r2Key: string;
     url: string;
     type: MediaType;
     mimeType: string;
@@ -51,8 +50,7 @@ const serializeMedia = (
     row: typeof MediaTable.$inferSelect
 ): SerializedMedia => ({
     id: row.id,
-    r2Key: row.r2Key,
-    url: `${env.CDN_HOST}/${row.r2Key}`,
+    url: `${env.CDN_HOST}/${row.storageKey}`,
     type: row.type,
     mimeType: row.mimeType,
     size: row.size,
@@ -124,13 +122,13 @@ export const uploadMedia = async (
         buffer: () => Promise<ArrayBuffer>;
         userId: string;
         options: {
-            width?: number;
-            height?: number;
+            maxWidth?: number;
+            maxHeight?: number;
             rotate?: number;
             quality?: number;
             format?: (typeof ImageMimeTypes)[number];
-            metaWidth?: number;
-            metaHeight?: number;
+            width?: number;
+            height?: number;
             placeholder?: string;
             alt?: string;
         };
@@ -177,8 +175,8 @@ export const uploadMedia = async (
     const { options } = input;
     const shouldTransform =
         mediaType === "image" &&
-        (options.width !== undefined ||
-            options.height !== undefined ||
+        (options.maxWidth !== undefined ||
+            options.maxHeight !== undefined ||
             options.rotate !== undefined ||
             options.quality !== undefined ||
             options.format !== undefined);
@@ -188,8 +186,8 @@ export const uploadMedia = async (
             const outputFormat = (options.format ?? finalMime) as (typeof ImageMimeTypes)[number];
             const transformed = await env.IMAGES.input(arrayBufferToStream(buffer))
                 .transform({
-                    width: options.width,
-                    height: options.height,
+                    width: options.maxWidth,
+                    height: options.maxHeight,
                     rotate: options.rotate as 0 | 90 | 180 | 270 | undefined,
                     fit: "scale-down"
                 })
@@ -208,9 +206,9 @@ export const uploadMedia = async (
     const extension = ExtensionByMime[finalMime] ?? ExtensionByMime[normalizedMime];
     const safeName = sanitizeFilename(input.filename);
     const suffix = generateOpaqueToken(6);
-    const r2Key = `${FOLDER_BY_TYPE[mediaType]}/${safeName}_${suffix}.${extension}`;
+    const storageKey = `${FOLDER_BY_TYPE[mediaType]}/${safeName}_${suffix}.${extension}`;
 
-    const uploaded = await env.BUCKET.put(r2Key, buffer, {
+    const uploaded = await env.BUCKET.put(storageKey, buffer, {
         httpMetadata: {
             contentType: finalMime,
             cacheControl: "public, max-age=31536000, immutable",
@@ -224,12 +222,12 @@ export const uploadMedia = async (
         const created = await db
             .insert(MediaTable)
             .values({
-                r2Key: uploaded.key,
+                storageKey: uploaded.key,
                 type: mediaType,
                 mimeType: finalMime,
                 size: uploaded.size,
-                width: options.metaWidth ?? null,
-                height: options.metaHeight ?? null,
+                width: options.width ?? null,
+                height: options.height ?? null,
                 placeholder: options.placeholder ?? null,
                 alt: options.alt ?? null,
                 createdBy: input.userId
@@ -326,5 +324,5 @@ export const deleteMedia = async (
     }
 
     await db.delete(MediaTable).where(eq(MediaTable.id, id));
-    await env.BUCKET.delete(existing.r2Key);
+    await env.BUCKET.delete(existing.storageKey);
 };

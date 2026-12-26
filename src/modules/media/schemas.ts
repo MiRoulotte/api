@@ -33,7 +33,6 @@ export const MediaTypeSchema = z.enum(["image", "video", "audio", "document"]).o
 export const MediaSchema = z
     .object({
         id: z.uuid(),
-        r2Key: z.string(),
         url: z.url(),
         type: MediaTypeSchema,
         mimeType: z.string(),
@@ -69,8 +68,8 @@ export const MediaIdParamSchema = z.object({
 });
 
 export const UploadMediaQuerySchema = z.object({
-    width: z.coerce.number().int().positive().max(4096).optional(),
-    height: z.coerce.number().int().positive().max(4096).optional(),
+    maxWidth: z.coerce.number().int().positive().max(4096).optional(),
+    maxHeight: z.coerce.number().int().positive().max(4096).optional(),
     rotate: z.coerce
         .number()
         .int()
@@ -80,8 +79,8 @@ export const UploadMediaQuerySchema = z.object({
         .optional(),
     quality: z.coerce.number().int().min(1).max(100).optional(),
     format: z.enum(ImageMimeTypes).optional(),
-    metaWidth: z.coerce.number().int().positive().optional(),
-    metaHeight: z.coerce.number().int().positive().optional(),
+    width: z.coerce.number().int().positive().optional(),
+    height: z.coerce.number().int().positive().optional(),
     placeholder: z.string().max(128).optional(),
     alt: z.string().max(300).optional()
 });

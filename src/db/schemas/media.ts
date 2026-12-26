@@ -8,7 +8,7 @@ export const MediaTable = table(
         id: text("id")
             .primaryKey()
             .$defaultFn(() => crypto.randomUUID()),
-        r2Key: text("r2_key").notNull().unique(),
+        storageKey: text("storage_key").notNull().unique(),
         type: text("type", { enum: ["image", "video", "audio", "document"] }).notNull(),
         mimeType: text("mime_type").notNull(),
         size: integer("size").notNull(),

@@ -76,7 +76,7 @@ CREATE INDEX `comments_target_status_created_idx` ON `comments` (`trip_id`,`stag
 CREATE INDEX `comments_parent_id_idx` ON `comments` (`parent_id`);--> statement-breakpoint
 CREATE TABLE `media` (
 	`id` text PRIMARY KEY NOT NULL,
-	`r2_key` text NOT NULL,
+	`storage_key` text NOT NULL,
 	`type` text NOT NULL,
 	`mime_type` text NOT NULL,
 	`size` integer NOT NULL,
@@ -90,7 +90,7 @@ CREATE TABLE `media` (
 	FOREIGN KEY (`created_by`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE set null
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX `media_r2_key_unique` ON `media` (`r2_key`);--> statement-breakpoint
+CREATE UNIQUE INDEX `media_storage_key_unique` ON `media` (`storage_key`);--> statement-breakpoint
 CREATE INDEX `media_type_created_at_idx` ON `media` (`type`,`created_at`);--> statement-breakpoint
 CREATE TABLE `stages` (
 	`id` text PRIMARY KEY NOT NULL,
