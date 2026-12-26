@@ -99,24 +99,23 @@ CREATE TABLE `stages` (
 	`name` text NOT NULL,
 	`title` text NOT NULL,
 	`description` text,
-	`cover_media_id` text,
+	`cover_id` text,
 	`content` text NOT NULL,
-	`content_version` integer DEFAULT 2 NOT NULL,
+	`version` integer DEFAULT 2 NOT NULL,
 	`keywords` text,
 	`status` text DEFAULT 'draft' NOT NULL,
 	`allow_comments` integer DEFAULT false NOT NULL,
-	`stage_date` integer NOT NULL,
-	`order_index` integer DEFAULT 0 NOT NULL,
+	`date` integer NOT NULL,
 	`published_at` integer,
 	`author_id` text,
 	`created_at` integer DEFAULT (unixepoch()) NOT NULL,
 	`updated_at` integer,
 	FOREIGN KEY (`trip_id`) REFERENCES `trips`(`id`) ON UPDATE no action ON DELETE cascade,
-	FOREIGN KEY (`cover_media_id`) REFERENCES `media`(`id`) ON UPDATE no action ON DELETE set null,
+	FOREIGN KEY (`cover_id`) REFERENCES `media`(`id`) ON UPDATE no action ON DELETE set null,
 	FOREIGN KEY (`author_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE set null
 );
 --> statement-breakpoint
-CREATE INDEX `stages_trip_status_order_idx` ON `stages` (`trip_id`,`status`,`order_index`);--> statement-breakpoint
+CREATE INDEX `stages_trip_status_date_idx` ON `stages` (`trip_id`,`status`,`date`);--> statement-breakpoint
 CREATE UNIQUE INDEX `stages_trip_slug_unique` ON `stages` (`trip_id`,`slug`);--> statement-breakpoint
 CREATE UNIQUE INDEX `stages_trip_id_unique` ON `stages` (`trip_id`,`id`);--> statement-breakpoint
 CREATE TABLE `trips` (

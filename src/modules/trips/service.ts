@@ -21,10 +21,9 @@ export interface SerializedStagePreview {
     name: string;
     title: string;
     description: string | null;
-    coverMedia: MediaSummary | null;
-    status: ContentStatus;
-    stageDate: string;
-    orderIndex: number;
+    cover: MediaSummary | null;
+    status?: ContentStatus;
+    date: string;
     publishedAt: string | null;
     url: string;
 }
@@ -147,11 +146,7 @@ export const getTrip = async (
         : and(eq(StagesTable.tripId, trip.id), eq(StagesTable.status, "published"));
 
     const [stages, comments] = await Promise.all([
-        db
-            .select()
-            .from(StagesTable)
-            .where(stageWhere)
-            .orderBy(asc(StagesTable.orderIndex), asc(StagesTable.stageDate)),
+        db.select().from(StagesTable).where(stageWhere).orderBy(asc(StagesTable.date)),
         listCommentsForTarget(
             db,
             env,
@@ -167,7 +162,7 @@ export const getTrip = async (
 
     const mediaMap = await loadMediaMap(db, env, [
         trip.coverId,
-        ...stages.map((stage) => stage.coverMediaId)
+        ...stages.map((stage) => stage.coverId)
     ]);
 
     return {
@@ -183,10 +178,9 @@ export const getTrip = async (
             name: stage.name,
             title: stage.title,
             description: stage.description,
-            coverMedia: stage.coverMediaId ? (mediaMap.get(stage.coverMediaId) ?? null) : null,
-            status: stage.status,
-            stageDate: stage.stageDate.toISOString(),
-            orderIndex: stage.orderIndex,
+            cover: stage.coverId ? (mediaMap.get(stage.coverId) ?? null) : null,
+            ...(isEditor ? { status: stage.status } : {}),
+            date: stage.date.toISOString(),
             publishedAt: stage.publishedAt ? stage.publishedAt.toISOString() : null,
             url: `${env.HOST}/${trip.slug}/${stage.slug}`
         })),

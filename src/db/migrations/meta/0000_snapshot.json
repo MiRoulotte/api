@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "3c9d43d4-b8c9-46cc-b306-db21998a36a3",
+  "id": "ebab3a00-c816-4309-9e32-7132899687ad",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "otps": {
@@ -720,8 +720,8 @@
           "notNull": false,
           "autoincrement": false
         },
-        "cover_media_id": {
-          "name": "cover_media_id",
+        "cover_id": {
+          "name": "cover_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -734,8 +734,8 @@
           "notNull": true,
           "autoincrement": false
         },
-        "content_version": {
-          "name": "content_version",
+        "version": {
+          "name": "version",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -765,20 +765,12 @@
           "autoincrement": false,
           "default": false
         },
-        "stage_date": {
-          "name": "stage_date",
+        "date": {
+          "name": "date",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
-        },
-        "order_index": {
-          "name": "order_index",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
         },
         "published_at": {
           "name": "published_at",
@@ -811,12 +803,12 @@
         }
       },
       "indexes": {
-        "stages_trip_status_order_idx": {
-          "name": "stages_trip_status_order_idx",
+        "stages_trip_status_date_idx": {
+          "name": "stages_trip_status_date_idx",
           "columns": [
             "trip_id",
             "status",
-            "order_index"
+            "date"
           ],
           "isUnique": false
         },
@@ -851,12 +843,12 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "stages_cover_media_id_media_id_fk": {
-          "name": "stages_cover_media_id_media_id_fk",
+        "stages_cover_id_media_id_fk": {
+          "name": "stages_cover_id_media_id_fk",
           "tableFrom": "stages",
           "tableTo": "media",
           "columnsFrom": [
-            "cover_media_id"
+            "cover_id"
           ],
           "columnsTo": [
             "id"

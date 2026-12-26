@@ -16,10 +16,9 @@ export const StagePreviewSchema = z
         name: z.string(),
         title: z.string(),
         description: z.string().nullable(),
-        coverMedia: MediaSummarySchema.nullable(),
-        status: ContentStatusSchema,
-        stageDate: z.iso.datetime(),
-        orderIndex: z.number().int(),
+        cover: MediaSummarySchema.nullable(),
+        status: ContentStatusSchema.optional(),
+        date: z.iso.datetime(),
         publishedAt: z.iso.datetime().nullable(),
         url: z.url()
     })

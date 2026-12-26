@@ -312,7 +312,7 @@ export const deleteMedia = async (
             db
                 .select({ id: StagesTable.id })
                 .from(StagesTable)
-                .where(eq(StagesTable.coverMediaId, id))
+                .where(eq(StagesTable.coverId, id))
                 .get()
         ]);
 

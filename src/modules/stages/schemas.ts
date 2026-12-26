@@ -7,10 +7,10 @@ import { SlugSchema } from "@utils/slug";
 
 export const StageSchema = StagePreviewSchema.extend({
     content: z.array(z.unknown()),
-    contentVersion: z.number().int(),
+    version: z.number().int().optional(),
     keywords: z.array(z.string()).nullable(),
     allowComments: z.boolean(),
-    authorId: z.uuid().nullable(),
+    authorId: z.uuid().nullable().optional(),
     comments: z.array(CommentSchema),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime().nullable()
@@ -50,14 +50,13 @@ export const CreateStageSchema = z
         name: z.string().trim().min(1).max(120),
         title: z.string().trim().min(1).max(200),
         description: z.string().max(1000).nullish(),
-        coverMediaId: z.uuid().nullish(),
+        coverId: z.uuid().nullish(),
         content: ContentBlocksSchema.default([]),
-        contentVersion: z.number().int().min(1).default(2),
+        version: z.number().int().min(1).default(2),
         keywords: z.array(z.string().trim().min(1)).nullish(),
         status: ContentStatusSchema.default("draft"),
         allowComments: z.boolean().default(false),
-        stageDate: z.iso.datetime({ offset: true }),
-        orderIndex: z.number().int().min(0).default(0)
+        date: z.iso.datetime({ offset: true })
     })
     .openapi("CreateStageRequest");
 
@@ -67,13 +66,12 @@ export const UpdateStageSchema = z
         name: z.string().trim().min(1).max(120).optional(),
         title: z.string().trim().min(1).max(200).optional(),
         description: z.string().max(1000).nullish(),
-        coverMediaId: z.uuid().nullish(),
+        coverId: z.uuid().nullish(),
         content: ContentBlocksSchema.optional(),
-        contentVersion: z.number().int().min(1).optional(),
+        version: z.number().int().min(1).optional(),
         keywords: z.array(z.string().trim().min(1)).nullish(),
         status: ContentStatusSchema.optional(),
         allowComments: z.boolean().optional(),
-        stageDate: z.iso.datetime({ offset: true }).optional(),
-        orderIndex: z.number().int().min(0).optional()
+        date: z.iso.datetime({ offset: true }).optional()
     })
     .openapi("UpdateStageRequest");
