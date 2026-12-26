@@ -13,20 +13,18 @@ export const TripsTable = table(
         name: text("name").notNull(),
         title: text("title").notNull(),
         description: text("description"),
-        coverMediaId: text("cover_media_id").references(() => MediaTable.id, {
+        coverId: text("cover_id").references(() => MediaTable.id, {
             onDelete: "set null"
         }),
-        videoMediaId: text("video_media_id").references(() => MediaTable.id, {
-            onDelete: "set null"
-        }),
+        videoUrl: text("video_url"),
         content: text("content", { mode: "json" }).$type<unknown[]>().notNull(),
-        contentVersion: integer("content_version").notNull().default(2),
+        version: integer("version").notNull().default(2),
         keywords: text("keywords", { mode: "json" }).$type<string[]>(),
         status: text("status", { enum: ["draft", "published", "archived"] })
             .notNull()
             .default("draft"),
         allowComments: integer("allow_comments", { mode: "boolean" }).notNull().default(false),
-        tripDate: integer("trip_date", { mode: "timestamp" }).notNull(),
+        date: integer("date", { mode: "timestamp" }).notNull(),
         publishedAt: integer("published_at", { mode: "timestamp" }),
         authorId: text("author_id").references(() => UsersTable.id, { onDelete: "set null" }),
         createdAt: integer("created_at", { mode: "timestamp" })
@@ -34,5 +32,5 @@ export const TripsTable = table(
             .default(sql`(unixepoch())`),
         updatedAt: integer("updated_at", { mode: "timestamp" }).$onUpdate(() => new Date())
     },
-    (self) => [index("trips_status_date_idx").on(self.status, self.tripDate)]
+    (self) => [index("trips_status_date_idx").on(self.status, self.date)]
 );

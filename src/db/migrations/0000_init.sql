@@ -125,22 +125,21 @@ CREATE TABLE `trips` (
 	`name` text NOT NULL,
 	`title` text NOT NULL,
 	`description` text,
-	`cover_media_id` text,
-	`video_media_id` text,
+	`cover_id` text,
+	`video_url` text,
 	`content` text NOT NULL,
-	`content_version` integer DEFAULT 2 NOT NULL,
+	`version` integer DEFAULT 2 NOT NULL,
 	`keywords` text,
 	`status` text DEFAULT 'draft' NOT NULL,
 	`allow_comments` integer DEFAULT false NOT NULL,
-	`trip_date` integer NOT NULL,
+	`date` integer NOT NULL,
 	`published_at` integer,
 	`author_id` text,
 	`created_at` integer DEFAULT (unixepoch()) NOT NULL,
 	`updated_at` integer,
-	FOREIGN KEY (`cover_media_id`) REFERENCES `media`(`id`) ON UPDATE no action ON DELETE set null,
-	FOREIGN KEY (`video_media_id`) REFERENCES `media`(`id`) ON UPDATE no action ON DELETE set null,
+	FOREIGN KEY (`cover_id`) REFERENCES `media`(`id`) ON UPDATE no action ON DELETE set null,
 	FOREIGN KEY (`author_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE set null
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `trips_slug_unique` ON `trips` (`slug`);--> statement-breakpoint
-CREATE INDEX `trips_status_date_idx` ON `trips` (`status`,`trip_date`);
+CREATE INDEX `trips_status_date_idx` ON `trips` (`status`,`date`);

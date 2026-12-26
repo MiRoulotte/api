@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c90ebd56-940c-4084-8a9b-fe0b2762fcfa",
+  "id": "3c9d43d4-b8c9-46cc-b306-db21998a36a3",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "otps": {
@@ -920,15 +920,15 @@
           "notNull": false,
           "autoincrement": false
         },
-        "cover_media_id": {
-          "name": "cover_media_id",
+        "cover_id": {
+          "name": "cover_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
         },
-        "video_media_id": {
-          "name": "video_media_id",
+        "video_url": {
+          "name": "video_url",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -941,8 +941,8 @@
           "notNull": true,
           "autoincrement": false
         },
-        "content_version": {
-          "name": "content_version",
+        "version": {
+          "name": "version",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -972,8 +972,8 @@
           "autoincrement": false,
           "default": false
         },
-        "trip_date": {
-          "name": "trip_date",
+        "date": {
+          "name": "date",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -1021,31 +1021,18 @@
           "name": "trips_status_date_idx",
           "columns": [
             "status",
-            "trip_date"
+            "date"
           ],
           "isUnique": false
         }
       },
       "foreignKeys": {
-        "trips_cover_media_id_media_id_fk": {
-          "name": "trips_cover_media_id_media_id_fk",
+        "trips_cover_id_media_id_fk": {
+          "name": "trips_cover_id_media_id_fk",
           "tableFrom": "trips",
           "tableTo": "media",
           "columnsFrom": [
-            "cover_media_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "trips_video_media_id_media_id_fk": {
-          "name": "trips_video_media_id_media_id_fk",
-          "tableFrom": "trips",
-          "tableTo": "media",
-          "columnsFrom": [
-            "video_media_id"
+            "cover_id"
           ],
           "columnsTo": [
             "id"

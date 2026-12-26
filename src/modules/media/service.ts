@@ -2,7 +2,7 @@ import { MediaTable, StagesTable, TripsTable } from "@db/schemas";
 import { assertCanManageResource, type Actor } from "@utils/auth_role";
 import { generateOpaqueToken } from "@utils/crypto";
 import { arrayBufferToStream, sanitizeFilename, streamToArrayBuffer } from "@utils/file";
-import { count, desc, eq, or } from "drizzle-orm";
+import { count, desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { HTTPException } from "hono/http-exception";
 import type { AppBindings } from "../../env";
@@ -307,7 +307,7 @@ export const deleteMedia = async (
             db
                 .select({ id: TripsTable.id })
                 .from(TripsTable)
-                .where(or(eq(TripsTable.coverMediaId, id), eq(TripsTable.videoMediaId, id)))
+                .where(eq(TripsTable.coverId, id))
                 .get(),
             db
                 .select({ id: StagesTable.id })
@@ -318,7 +318,7 @@ export const deleteMedia = async (
 
         if (tripRef || stageRef) {
             throw new HTTPException(409, {
-                message: "Media is referenced as a cover or video; pass ?force=true to delete"
+                message: "Media is referenced as a cover; pass ?force=true to delete"
             });
         }
     }
