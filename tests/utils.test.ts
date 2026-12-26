@@ -84,4 +84,16 @@ describe("buildCommentTree", () => {
         expect(tree[0].replies[0].replies[0].id).toBe("c3");
         expect(tree[1].id).toBe("c4");
     });
+
+    it("hides orphaned replies when parent is filtered out unless includeOrphans is true", () => {
+        const orphaned = [
+            makeComment("reply-1", "hidden-parent"),
+            makeComment("reply-2", "reply-1")
+        ];
+
+        expect(buildCommentTree(orphaned)).toEqual([]);
+        expect(buildCommentTree(orphaned, { includeOrphans: true }).map((c) => c.id)).toEqual([
+            "reply-1"
+        ]);
+    });
 });
