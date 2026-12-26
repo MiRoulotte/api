@@ -26,10 +26,10 @@ export interface SerializedComment {
     tripId: string;
     stageId: string | null;
     parentId: string | null;
-    userId: string | null;
+    userId?: string | null;
     authorName: string;
     content: string;
-    status: CommentStatus;
+    status?: CommentStatus;
     url: string;
     replies: SerializedComment[];
     createdAt: string;
@@ -41,10 +41,10 @@ const BaseCommentSchema = z.object({
     tripId: z.uuid(),
     stageId: z.uuid().nullable(),
     parentId: z.uuid().nullable(),
-    userId: z.uuid().nullable(),
+    userId: z.uuid().nullable().optional(),
     authorName: z.string(),
     content: z.string(),
-    status: CommentStatusSchema,
+    status: CommentStatusSchema.optional(),
     url: z.url(),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime().nullable()

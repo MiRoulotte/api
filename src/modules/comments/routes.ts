@@ -108,7 +108,7 @@ commentsRoutes.openapi(createCommentRoute, async (ctx) => {
 
 const unsubscribeRoute = createRoute({
     method: "post",
-    path: "/unsubscribe-notifications",
+    path: "/unsubscribe",
     tags: ["Comments"],
     request: {
         body: {
@@ -162,7 +162,7 @@ commentsRoutes.openapi(getCommentRoute, async (ctx) => {
 
 const replyCommentRoute = createRoute({
     method: "post",
-    path: "/{id}",
+    path: "/{id}/replies",
     tags: ["Comments"],
     middleware: [rateLimitByIp("COMMENT_RATE_LIMITER", "comments:reply"), authGuest] as const,
     request: {

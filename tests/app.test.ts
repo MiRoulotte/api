@@ -42,6 +42,8 @@ describe("HTTP contract", () => {
         expect(doc.paths["/trips"]).toBeDefined();
         expect(doc.paths["/trips/{tripId}/stages"]).toBeDefined();
         expect(doc.paths["/comments"]).toBeDefined();
+        expect(doc.paths["/comments/unsubscribe"]).toBeDefined();
+        expect(doc.paths["/comments/{id}/replies"]).toBeDefined();
     });
 
     it("hides /openapi.json in production", async () => {

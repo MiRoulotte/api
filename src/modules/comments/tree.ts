@@ -22,16 +22,16 @@ export const buildCommentUrl = (
 
 export const serializeCommentRow = (
     env: AppBindings,
-    row: CommentRowWithSlugs
+    row: CommentRowWithSlugs,
+    isEditor: boolean = false
 ): SerializedComment => ({
     id: row.comment.id,
     tripId: row.comment.tripId,
     stageId: row.comment.stageId,
     parentId: row.comment.parentId,
-    userId: row.comment.userId,
+    ...(isEditor ? { userId: row.comment.userId, status: row.comment.status } : {}),
     authorName: row.comment.authorName,
     content: row.comment.content,
-    status: row.comment.status,
     url: buildCommentUrl(env, row.tripSlug, row.stageSlug, row.comment.id),
     replies: [],
     createdAt: row.comment.createdAt.toISOString(),
@@ -100,11 +100,15 @@ export const listCommentsForTarget = async (
 
     return buildCommentTree(
         rows.map((comment) =>
-            serializeCommentRow(env, {
-                comment,
-                tripSlug: target.tripSlug,
-                stageSlug: target.stageSlug
-            })
+            serializeCommentRow(
+                env,
+                {
+                    comment,
+                    tripSlug: target.tripSlug,
+                    stageSlug: target.stageSlug
+                },
+                isEditor
+            )
         ),
         { includeOrphans: isEditor && Boolean(statusFilter) }
     );

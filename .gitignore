@@ -1,6 +1,7 @@
 # build output
 build/
 dist/
+openapi.json
 
 # dependencies
 node_modules/
