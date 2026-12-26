@@ -44,3 +44,6 @@ jobs:
 
             - name: Check Drizzle migrations
               run: npx drizzle-kit check
+
+            - name: Build
+              run: npm run build
